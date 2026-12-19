@@ -2,7 +2,7 @@
 
 **SamePage finds where you, your teammates and your code read the same pricing rule differently, before a customer is charged the wrong amount.**
 
-Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one person for Daytona HackSprint Singapore, 19 December 2026.
+Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one person for Daytona HackSprint Singapore, 19 December 2026. Open source under the [MIT License](LICENSE).
 
 ## For judges
 
@@ -68,3 +68,6 @@ Set `DAYTONA_API_KEY` and `NOSANA_API_KEY` (`QWEN_API_KEY` is optional), then:
 
 ## Limits
 It handles rules about an order total, hours or a number of items, with one type of customer (such as members or students). The AIs can miss a reading, so "no difference found" doesn't prove a rule is clear.
+
+## License
+[MIT](LICENSE). Anyone can use, change and share this code.
