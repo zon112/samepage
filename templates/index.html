@@ -164,6 +164,12 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <p>I checked the rule with SamePage (200 test orders; 55 got different prices across readings). The rule can mean different things. Please reply with your answers:</p>
 <ol><li>A member orders $51 of items. What should they pay? $45.90 or $50.90, or something else?</li>
 <li>A member orders $50 of items. What should they pay? $49.50 or $50.00, or something else?</li></ol></figure>
+<p>We answered $45.90 and $50.00 in the room. Three minutes after its first message, Gwyn posted this, along with the fixed code:</p>
+<figure class="chat"><figcaption><strong>Gwyn</strong> <span class="note">3:33 PM, 19 December 2026</span></figcaption>
+<p>Your answers mean: check the $50 limit on the original amount, before the member discount. The current code does not do that.</p>
+<div class="scroll"><table><tr><th>Order</th><th>You</th><th>Code</th></tr>
+<tr><td>Member, $51</td><td>$45.90</td><td>$50.90 ❌</td></tr><tr><td>Member, $50</td><td>$50.00</td><td>$50.00 ✅</td></tr></table></div>
+<p>Suggest rewording the rule too: "Orders over $50 (before discounts) ship free; otherwise shipping is $5. Members get 10% off items (not shipping)."</p></figure>
 <p>To try it, send this to your own agent in Alook:</p>
 <pre id="alookMsg">Read {{ site }}/agent.md and follow it for this rule: "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."</pre>
 <button type="button" class="alt" id="alookCopy">Copy the message</button>

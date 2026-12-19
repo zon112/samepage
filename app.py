@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 10
+BUILD = 11
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 

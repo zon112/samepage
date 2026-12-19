@@ -99,10 +99,12 @@ async def chat(name, url, key, model, prompt):
                 raise ServiceError(f"{name} sent an answer we couldn't read")
 
 
+# ---- Qwen Cloud: used only if QWEN_API_KEY is set ----
 def qwen(prompt):
     return chat("Qwen Cloud", QWEN_URL, os.getenv("QWEN_API_KEY", "").strip(), QWEN_MODEL, prompt)
 
 
+# ---- Nosana: hosts the model that writes code, finds readings and reviews them ----
 def nosana(prompt, model=None):
     return chat("Nosana", NOSANA_URL, os.getenv("NOSANA_API_KEY", "").strip(), model or NOSANA_MODEL, prompt)
 
@@ -189,6 +191,7 @@ async def review(rule, versions, orders, picks):
         return {}
 
 
+# ---- Daytona: every version runs in its own offline sandbox ----
 def daytona_client():
     from daytona import AsyncDaytona, DaytonaConfig
     key = os.getenv("DAYTONA_API_KEY", "").strip()
