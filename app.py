@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 20
+BUILD = 21
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -63,6 +63,8 @@ async def run(req: RunRequest):
         return fail("Write the rule in one to three sentences (15 to 400 characters).")
     if "$" not in rule:
         return fail("SamePage checks pricing rules for now, so include at least one dollar amount.")
+    if problem := core.cannot_check(rule):
+        return fail(problem)
     if pasted and (problem := core.check_code(pasted)):
         return fail(problem)
     if too_busy():

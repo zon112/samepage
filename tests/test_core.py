@@ -48,3 +48,13 @@ def test_the_rule_decides_what_is_counted():
     assert core.find_unit("Coffee $4, buy 2 get 1 free") == "coffee"
     assert core.find_unit("Parking is $3 per hour") == "hour"
     assert core.find_unit("Orders over $50 ship free") == "dollar"
+
+
+def test_rules_we_cannot_check_get_a_clear_message():
+    assert "day" in core.cannot_check("Haircuts are $30. Tuesdays are 20% off.")
+    assert "student and senior" in core.cannot_check("Students get $5 off. Seniors get 10% off.")
+    for demo in DEMOS:
+        assert core.cannot_check(demo["rule"]) is None
+    for rule in ("VIP members get $5 off", "Staff members pay $4", "First hour of parking is free, then $3 per hour. Residents pay half price.",
+                 "Shirts are $20 each. Buy 3 or more and get $5 off. Members get 10% off.", "Gym day pass is $25, or $100 for 5 days. Seniors get 20% off."):
+        assert core.cannot_check(rule) is None, rule

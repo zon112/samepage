@@ -14,6 +14,17 @@ def find_group(rule):
     return next((g for g, words in GROUPS.items() if re.search(rf"\b(?:{words})\b", rule, re.I)), None)
 
 
+def cannot_check(rule):
+    """A plain message if the rule needs something we don't test yet, so nobody gets a question that makes no sense."""
+    if re.search(r"\b(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|\bweek(?:end|day)s?\b|\b\d{1,2}(?::\d\d)? ?[ap]m\b", rule, re.I):
+        return "This rule depends on the day or the time of day, which SamePage can't check yet. Take that part out and try again."
+    one = re.sub(r"\b(vip|student|senior|staff|resident|loyalty|new) members?\b", r"\1", rule, flags=re.I)
+    named = [g for g, words in GROUPS.items() if re.search(rf"\b(?:{words})\b", one, re.I)]
+    if len(named) > 1:
+        return f"This rule names more than one type of customer ({' and '.join(named)}). SamePage checks one at a time, so leave one in and try again."
+    return None
+
+
 def find_unit(rule):
     """What the rule charges for: time, a counted thing such as "ticket", or "dollar" for an order total."""
     time = re.search(r"\b(?:per|first|each|every|an|extra|additional) (hour|day|night)s?\b|\b(hour)ly\b|/ ?(hour|day|night)\b|\$\d+ for \d+ (hour|day|night)s\b", rule, re.I)

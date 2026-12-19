@@ -11,7 +11,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 | Criterion | Answer | Where to check |
 |---|---|---|
 | **Completeness** | Works from start to finish: rule in, then questions, fixed code, a tested clearer rule and a test file out | The live site. Pick a rule and answer, or type your own |
-| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L174), [`clearer`](app.py#L127) |
+| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L185), [`clearer`](app.py#L129) |
 | **Real-life problem** | AI writes code from one-line rules and fills the gaps itself. In our shop example, its code charged a member $50.90 when the order could also be read as $45.90 | [`demos.json`](demos.json): five everyday rules. After the rewrite, new AI code got every price right 15 times out of 15 (`clearer` in each entry) |
 | **Sponsor products** | Daytona, Nosana and Alook are in use. Qwen Cloud is built and waiting for a key | The next table |
 
@@ -21,7 +21,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 |---|---|---|---|
 | **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L290), [`run_original`](services.py#L267), [`run_all`](services.py#L320) | Live |
 | **Nosana** | Hosts Qwen3.8-27B, which writes the code, finds other readings, reviews them against real prices and rewrites the rule | [`nosana`](services.py#L140), [`find_readings`](services.py#L206), [`review`](services.py#L220), [`rewrite`](services.py#L196) | Live |
-| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees. The guide also lets it rewrite the rule and test the new wording | [`agent.md`](agent.md), [`/api/agent`](app.py#L171) | Used in a real room. The conversation is on the live site |
+| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees. The guide also lets it rewrite the rule and test the new wording | [`agent.md`](agent.md), [`/api/agent`](app.py#L173) | Used in a real room. The conversation is on the live site |
 | **Qwen Cloud** | Writes the code and finds the first three readings, while Nosana gives a second opinion | [`qwen_cloud.py`](qwen_cloud.py), [`qwen_demo`](services.py#L126) | **Built, not connected.** We couldn't get a key during the event, so Nosana does both jobs for now. `/api/qwen-demo` runs the same code with a labelled stand-in |
 
 `https://samepage-pi.vercel.app/api/health` shows which services have a key. `demos.json` holds the Daytona sandbox ID for every saved version.
@@ -38,6 +38,11 @@ This has never run against the real service. Until we have a key, https://samepa
 "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."
 
 A member orders $51 of items. They pay $45.90 if the $50 limit is checked before the discount, and $50.90 if it's checked after. The AI picked $50.90 and never mentioned there was a choice.
+
+## Why not just ask an AI chatbot?
+- **A chatbot can say a rule is vague. It can't say how your teammate reads it.** SamePage asks each person separately and compares their answers with the code's.
+- **It runs the code.** Every reading is priced on the same orders in Daytona, so a difference is a fact, not an opinion.
+- **It checks its own fix.** Adding one explaining sentence to each of our five rules got 9 of 15 new versions right. Rewriting each rule as steps got 15 of 15, and SamePage runs that test for your rule too.
 
 ## The bigger idea
 Any rule written in plain words can be coded wrongly: refunds, leave days, late fees, who gets access. AI now writes that code and fills in the gaps without saying so.
