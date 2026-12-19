@@ -3,10 +3,16 @@ import ast, json, re
 from collections import Counter
 
 MAX_QUESTIONS = 4
+GROUPS = ("student", "senior", "subscriber", "member")
+
+
+def find_group(rule):
+    """The kind of customer the rule treats differently, or None."""
+    return next((g for g in GROUPS if re.search(rf"\b{g}s?\b", rule, re.I)), None)
 
 
 def build_orders(rule):
-    """200 test orders: 100 order totals, each as member and non-member, dense around the $ amounts in the rule."""
+    """100 order totals, dense around the $ amounts in the rule. Each is tried with and without the customer group."""
     nums = [int(float(n.replace(",", ""))) for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", rule)]
     nums = [n for n in nums if 0 < n <= 100000]
     top = max(nums, default=50)
@@ -22,7 +28,7 @@ def build_orders(rule):
     while len(totals) < 100 and i < len(order):
         totals.add(max(1, grid[order[i]]))
         i += 1
-    return [[t, m] for t in sorted(totals) for m in (False, True)]
+    return [[t, m] for t in sorted(totals) for m in ((False, True) if find_group(rule) else (False,))]
 
 
 def check_code(source):
@@ -84,6 +90,19 @@ def parse_function(text):
     return (block.group(1) if block else text).strip()
 
 
+def drop_repeats(versions):
+    """Keep your code, plus one reading for each distinct set of prices."""
+    kept, seen = [], set()
+    for v in versions:
+        prices = json.dumps(v["results"])
+        if v["id"] == "code":
+            kept.append(v)
+        elif prices not in seen:
+            seen.add(prices)
+            kept.append({**v, "label": f"Reading {'ABCDEF'[len(seen) - 1]}"})
+    return kept
+
+
 def differing(results):
     rows = list(results.values())
     return [i for i in range(len(rows[0])) if len({str(r[i]) for r in rows}) > 1] if rows else []
@@ -118,5 +137,5 @@ def make_report(rule, orders, versions):
         seen = {str(r[q]): r[q] for r in results.values() if r[q] != "error"}
         questions.append({"index": q, "total": orders[q][0], "member": orders[q][1],
                           "options": sorted(seen.values())})
-    return {"rule": rule, "orders": orders, "versions": versions, "questions": questions,
+    return {"rule": rule, "group": find_group(rule), "orders": orders, "versions": versions, "questions": questions,
             "differ": len(differing(results))}

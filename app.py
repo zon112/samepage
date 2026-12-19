@@ -11,9 +11,9 @@ HERE = Path(__file__).parent
 app = FastAPI(title="SamePage")
 env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape())
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
-EXAMPLE = json.loads((HERE / "example.json").read_text(encoding="utf-8"))
+DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 2
+BUILD = 4
 
 
 def too_busy(limit=12, window=600):
@@ -32,10 +32,19 @@ class RunRequest(BaseModel):
     code: str = ""
 
 
+def summary(d):
+    """Plain numbers for the evidence table, worked out from the saved results."""
+    runs = [v["results"] for v in d["versions"]]
+    gaps = [max(r[i] for r in runs) - min(r[i] for r in runs) for i in range(len(d["orders"])) if "error" not in {r[i] for r in runs}]
+    return {"gap": max(gaps, default=0), "ms": max(v["ms"] for v in d["versions"])}
+
+
 @app.get("/", response_class=HTMLResponse)
 def home():
-    data = json.dumps(EXAMPLE).replace("<", "\\u003c")
-    return env.get_template("index.html").render(ex=EXAMPLE, data=data, qwen_on=services.qwen_on())
+    data = json.dumps(DEMOS).replace("<", "\\u003c")
+    rows = [{**d, **summary(d)} for d in DEMOS]
+    return env.get_template("index.html").render(demos=rows, data=data, qwen_on=services.qwen_on(),
+                                                 live=all(d["source"] == "live" for d in DEMOS))
 
 
 @app.get("/api/health")
@@ -61,8 +70,8 @@ async def run(req: RunRequest):
         return pasted or await services.write_code(rule)
 
     first, first_name = (services.qwen, "Qwen Cloud") if services.qwen_on() else (services.nosana, "Nosana")
-    code, q, n = await asyncio.gather(own_code(), services.find_readings(first, rule),
-                                      services.find_readings(services.nosana, rule), return_exceptions=True)
+    code, q, n = await asyncio.gather(own_code(), services.find_readings(first, rule, 0),
+                                      services.find_readings(services.nosana, rule, 1), return_exceptions=True)
     problems = []
     if isinstance(code, Exception):
         return fail("The AI that writes your code didn't respond. Try again, or use the example.", 502, detail=[str(code)[:300]])
@@ -73,7 +82,7 @@ async def run(req: RunRequest):
             problems.append(f"{name}: {str(found)[:200]}")
             continue
         for f in found:
-            letter = "ABCD"[len(versions) - 1]
+            letter = "ABCDEF"[len(versions) - 1]
             versions.append({"id": letter, "label": f"Reading {letter}", "by": name, "meaning": str(f["meaning"])[:240],
                              "quote": str(f["quote"])[:160], "code": str(f["code"])})
     if len(versions) == 1:
@@ -87,5 +96,7 @@ async def run(req: RunRequest):
     problems += more
     if not any(v["id"] == "code" for v in ran) or len(ran) < 2:
         return fail("The code couldn't be run in the sandboxes. Try again, or use the example.", 502, detail=problems)
-    return {**core.make_report(rule, orders, ran), "problems": problems, "source": "live",
+    tried = len(ran)
+    ran = core.drop_repeats(ran)
+    return {**core.make_report(rule, orders, ran), "tried": tried, "problems": problems, "source": "live",
             "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}

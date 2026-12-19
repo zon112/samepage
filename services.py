@@ -13,29 +13,38 @@ WRITE = """Write one Python function for this pricing rule:
 
 Signature: def price(total, member)
 - total: the order amount in dollars before any discount
-- member: True or False
+- member: {member}
 - return: the full amount the customer pays, including any shipping
 Return only the function. No imports, no printing, no explanation."""
 
 READ = """A shop wrote this pricing rule:
 "{rule}"
 
-Reasonable people may read it differently. Find the points where the words allow more than one reading, then write TWO versions that follow different readings and give different prices for some orders.
-Places worth checking: whether an exact amount counts, whether a limit is checked before or after a discount, what a discount applies to, and the order in which steps happen.
+Reasonable people may read it differently. Find the points where the words allow more than one reading, then write THREE versions. Each must follow a different reading and charge a different price on at least some orders.
+Look hardest at this: {focus}
 
 Rules:
-- Each reading must fit the exact words. Copy the words that allow it.
+- Each reading must fit the exact words. Copy the two to six words that allow it.
 - Do not add anything the rule does not mention.
 - Each version is a Python function: def price(total, member)
-  total is the order amount in dollars before any discount, member is True or False, and it returns the full amount paid including any shipping.
+  total is the order amount in dollars before any discount, member is {member}, and it returns the full amount paid including any shipping.
 - No imports and no printing.
 
 Return only JSON, in this form:
-[{{"quote": "words copied from the rule", "meaning": "one plain sentence a shop owner would understand", "code": "def price(total, member):\\n    ..."}}]"""
+[{{"quote": "two to six words copied from the rule", "meaning": "one short sentence, under 20 words, that a shop owner would understand", "code": "def price(total, member):\\n    ..."}}]"""
 
 
 class ServiceError(Exception):
     pass
+
+
+FOCUS = ("whether a limit is checked before or after a percentage discount, and which step happens first",
+         "whether an amount exactly on the limit counts, whether the percentage discount also covers fees, and whether an offer repeats or is worked out on the original price")
+
+
+def fill(prompt, rule, focus=""):
+    group = core.find_group(rule)
+    return prompt.format(rule=rule, focus=focus, member=f"True if the customer is a {group}, otherwise False" if group else "always False here, so ignore it")
 
 
 async def chat(name, url, key, model, prompt):
@@ -72,23 +81,23 @@ def qwen_on():
 async def write_code(rule):
     ask, name = (qwen, "Qwen Cloud") if qwen_on() else (nosana, "Nosana")
     for _ in range(2):
-        code = core.parse_function(await ask(WRITE.format(rule=rule)))
+        code = core.parse_function(await ask(fill(WRITE, rule)))
         if core.check_code(code) is None:
             return code
     raise ServiceError(f"{name} did not return a usable function")
 
 
-async def find_readings(ask, rule):
-    """Two readings from one model. Anything that misquotes the rule or isn't valid code is dropped."""
+async def find_readings(ask, rule, focus):
+    """Up to three readings from one model. Anything that misquotes the rule or isn't valid code is dropped."""
     for _ in range(2):
         try:
-            found = core.parse_readings(await ask(READ.format(rule=rule)))
+            found = core.parse_readings(await ask(fill(READ, rule, FOCUS[focus])))
         except ValueError:
             continue
         good = [f for f in found if core.check_code(str(f["code"])) is None
                 and core.quote_in_rule(str(f.get("quote", "")), rule)]
         if good:
-            return good[:2]
+            return good[:3]
     raise ServiceError("the model's readings failed our checks")
 
 
