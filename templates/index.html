@@ -322,9 +322,11 @@ function ownForm(problem){
   run++;const r=el("textarea",{id:"rule",rows:3,maxLength:400,value:draft.rule,placeholder:"Orders of $40 or more get a free drink…"}),c=el("textarea",{id:"code",className:"code",rows:6,maxLength:4000,value:draft.code,placeholder:"def price(amount, member):"});
   r.placeholder="Spend $80 and get $15 off. Members get 5% off.";c.setAttribute("aria-label","Your code");
   const b=el("button",{type:"submit",textContent:"Check this rule"});
+  const ex=el("button",{type:"button",className:"alt",textContent:"Fill in an example with code"});
+  ex.onclick=()=>{draft={rule:"Orders over $40 get free delivery, otherwise it's $6. Students get 20% off.",code:"def price(amount, member):\n    if member:\n        amount = amount * 0.8\n    delivery = 0 if amount > 40 else 6\n    return amount + delivery"};ownForm()};
   const f=el("form",{},el("label",{htmlFor:"rule",textContent:"Type your pricing rule"}),r,el("p",{className:"note",style:"margin-top:8px",textContent:"It can be about an order total, hours or a number of items. You can mention one type of customer, such as members, students, staff or new customers."}),
     el("details",{open:!!draft.code},el("summary",{textContent:"Add the code your AI wrote (optional)"}),el("p",{className:"note",textContent:"A Python function called price(amount, member) that returns what the customer pays. Leave it empty and an AI will write it."}),c),
-    problem?el("div",{className:"err",textContent:problem}):null,el("div",{className:"row"},b));
+    problem?el("div",{className:"err",textContent:problem}):null,el("div",{className:"row"},b,ex));
   f.onsubmit=e=>{e.preventDefault();draft={rule:r.value,code:c.value};check()};
   put(f);r.focus({preventScroll:true});toPanel();
 }

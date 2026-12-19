@@ -1,5 +1,7 @@
 # SamePage
 
+[![Tests](https://github.com/zon112/samepage/actions/workflows/tests.yml/badge.svg)](https://github.com/zon112/samepage/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 **SamePage finds where you, your teammates and your code read the same pricing rule differently, before a customer is charged the wrong amount.**
 
 Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one person for Daytona HackSprint Singapore, 19 December 2026. Open source under the [MIT License](LICENSE).
@@ -19,7 +21,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 |---|---|---|---|
 | **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L290), [`run_original`](services.py#L267), [`run_all`](services.py#L320) | Live |
 | **Nosana** | Hosts Qwen3.8-27B, which writes the code, finds other readings, reviews them against real prices and rewrites the rule | [`nosana`](services.py#L140), [`find_readings`](services.py#L206), [`review`](services.py#L220), [`rewrite`](services.py#L196) | Live |
-| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees | [`agent.md`](agent.md), [`/api/agent`](app.py#L171) | Used in a real room. The conversation is on the live site |
+| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees. The guide also lets it rewrite the rule and test the new wording | [`agent.md`](agent.md), [`/api/agent`](app.py#L171) | Used in a real room. The conversation is on the live site |
 | **Qwen Cloud** | Writes the code and finds the first three readings, while Nosana gives a second opinion | [`qwen_cloud.py`](qwen_cloud.py), [`qwen_demo`](services.py#L126) | **Built, not connected.** We couldn't get a key during the event, so Nosana does both jobs for now. `/api/qwen-demo` runs the same code with a labelled stand-in |
 
 `https://samepage-pi.vercel.app/api/health` shows which services have a key. `demos.json` holds the Daytona sandbox ID for every saved version.

@@ -16,4 +16,14 @@ Use this when someone in the room shares a pricing rule, or asks whether code ch
 
 5. If people disagree, ask the owner of the rule to decide. Then find the reading whose `prices` match the owner's answers, and share its `meaning` and `code`.
 
+6. Offer to fix the rule for good. Save this as `clearer.json`, with the matching reading's `code` and one line for each answer the owner gave:
+
+       {"rule": "the original rule", "code": "def price(amount, member): ...", "examples": ["A member orders $51 of items: they pay $45.90."]}
+
+   Then send it. It takes about 15 seconds.
+
+       curl -s SITE/api/clearer -H "Content-Type: application/json" -d @clearer.json
+
+   The reply has `clearer`, the rule rewritten as exact steps, and `tries`, where an AI wrote new code from those steps and ran it on the same orders. Post `clearer`. If every `wrong` is 0, say that the new wording was tested and every price came out right. If not, say how many orders were still wrong.
+
 If `questions` is empty, say that no difference was found. That does not prove the rule is clear.
