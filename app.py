@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 12
+BUILD = 13
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -103,7 +103,9 @@ async def run(req: RunRequest):
         return fail("The code couldn't be run in the sandboxes. Try again, or use the example.", 502, detail=problems)
     tried, sandbox_ms = len(ran), max(v["ms"] for v in ran)
     readings = [v for v in ran if v["id"] != "code"]
-    out = {v["id"]: "It gives a negative price" for v in readings if min(v["results"]) < 0}
+    prices = [[x for x in v["results"] if x != "error"] for v in readings]
+    out = {v["id"]: "It gives a negative price" for v, p in zip(readings, prices) if p and min(p) < 0}
+    out |= {v["id"]: "It counts the exact limit, but the rule says over" for v in readings if core.breaks_limit(v["meaning"], rule)}
     out = {**await services.review(rule, readings, orders, core.sample_orders(ran, orders, rule)), **out}
     if len(out) == len(readings):
         out = {}
@@ -115,30 +117,48 @@ async def run(req: RunRequest):
             "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
 
 
-class RecheckRequest(BaseModel):
+class ClearerRequest(BaseModel):
     rule: str
-    clearer: str
+    code: str
+    examples: list[str] = []
 
 
-@app.post("/api/recheck")
-async def recheck(req: RecheckRequest):
-    """Does the clearer rule work? The AI writes the code three more times from it, and each runs on the same orders."""
-    rule, clearer = " ".join(req.rule.split()), req.clearer.strip()
-    if not 15 <= len(rule) <= 400 or "$" not in rule or not clearer.startswith(rule) or len(clearer) > 1500:
+@app.post("/api/clearer")
+async def clearer(req: ClearerRequest):
+    """Rewrite the rule as plain steps, then prove the new words work. The AI writes new code three times from the words
+    alone, and Daytona runs each one beside the version the owner agreed with. If any price differs, rewrite it once more."""
+    rule, code = " ".join(req.rule.split()), req.code.strip()
+    examples = [" ".join(e.split())[:160] for e in req.examples[:4]]
+    if not 15 <= len(rule) <= 400 or "$" not in rule or core.check_code(code):
         return JSONResponse({"error": "That rule couldn't be tested."}, status_code=400)
     if too_busy():
         return JSONResponse({"error": "A lot of people are testing rules right now. Try again in a few minutes."}, status_code=429)
-    began, orders = time.perf_counter(), core.build_orders(rule)
-    codes = await asyncio.gather(*(services.write_code(clearer, about=rule) for _ in range(3)), return_exceptions=True)
-    tries = [{"id": f"try{n}", "label": f"Try {n}", "code": c} for n, c in enumerate(codes, 1) if isinstance(c, str)]
-    try:
-        ran, _ = await services.run_all(tries, orders) if tries else ([], [])
-    except Exception:
-        ran = []
-    if not ran:
-        return JSONResponse({"error": "The new code couldn't be run. Try again."}, status_code=502)
-    return {"orders": len(orders), "seconds": round(time.perf_counter() - began, 1),
-            "tries": [{k: v[k] for k in ("code", "results", "sandbox", "ms")} for v in ran]}
+    began, orders, best, again = time.perf_counter(), core.build_orders(rule), None, ""
+    for attempt in (1, 2):
+        try:
+            steps = await services.rewrite(rule, code, again)
+            words = steps + ("\n\nExamples:\n" + "\n".join("- " + e for e in examples) if examples else "")
+            codes = await asyncio.gather(*(services.write_code(words, about=rule) for _ in range(3)), return_exceptions=True)
+            tries = [{"id": f"try{n}", "label": f"Try {n}", "code": c} for n, c in enumerate(codes, 1) if isinstance(c, str)]
+            ran, _ = await services.run_all([{"id": "code", "label": "Agreed version", "code": code}, *tries], orders)
+        except Exception:
+            continue
+        agreed = next((v for v in ran if v["id"] == "code"), None)
+        ran = [v for v in ran if v["id"] != "code"]
+        if not agreed or not ran:
+            continue
+        wrong = [[i for i, (a, b) in enumerate(zip(v["results"], agreed["results"])) if a != b] for v in ran]
+        if best is None or sum(map(len, wrong)) < sum(x["wrong"] for x in best["tries"]):
+            best = {"steps": steps, "clearer": words, "attempt": attempt, "orders": len(orders),
+                    "tries": [{"wrong": len(w), "code": v["code"], "sandbox": v["sandbox"], "ms": v["ms"]} for v, w in zip(ran, wrong)]}
+        if not any(wrong):
+            break
+        bad, v = next((w, v) for w, v in zip(wrong, ran) if w)
+        again = (f'\nYour last try was:\n{steps}\nSomeone who followed it charged {v["results"][bad[0]]} for an amount of {orders[bad[0]][0]}'
+                 f'{" with member True" if orders[bad[0]][1] else ""}. The right price is {agreed["results"][bad[0]]}. Reword it so that can\'t happen.')
+    if not best:
+        return JSONResponse({"error": "The clearer rule couldn't be tested. Try again."}, status_code=502)
+    return {**best, "seconds": round(time.perf_counter() - began, 1)}
 
 
 @app.post("/api/agent")

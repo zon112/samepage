@@ -15,6 +15,7 @@ Signature: def price(amount, member)
 - amount: {amount}
 - member: {member}
 - return: the full amount the customer pays, including any shipping
+If the rule lists steps, follow them in that order. If it gives examples, the function must return exactly those prices.
 Return only the function. No imports, no printing, no explanation."""
 
 READ = """A shop wrote this pricing rule:
@@ -35,6 +36,22 @@ Rules:
 Return only JSON, in this form:
 [{{"quote": "two to six words copied from the rule", "meaning": "one short sentence, under 20 words, that a shop owner would understand", "code": "def price(amount, member):\\n    ..."}}]"""
 
+
+REWRITE = """A shop wrote this pricing rule:
+"{rule}"
+
+People read it differently, so the owner chose the right prices. This Python function gives exactly those prices:
+{code}
+
+Here, amount is {amount} and member is {member}.
+
+Rewrite the rule so nobody can misread it. Write two to five short numbered steps in plain words, in the order that gives these prices.
+- Say which amount each limit and each discount uses: the original amount, or the amount after an earlier step.
+- Say whether a discount covers any fee.
+- Say what happens at exactly each limit.
+- No code, no variable names and no examples. Under 90 words.
+{again}
+Return only the steps."""
 
 REVIEW = """A shop wrote this pricing rule:
 "{rule}"
@@ -160,6 +177,16 @@ async def write_code(rule, about=None):
         if core.check_code(code) is None:
             return code
     raise ServiceError(f"{name} did not return a usable function")
+
+
+async def rewrite(rule, code, again=""):
+    """Turn the version the owner agreed with into plain steps that a person or an AI can follow."""
+    prompt = fill(REWRITE.replace("{code}", "{{code}}").replace("{again}", "{{again}}"), rule)
+    text = await nosana(prompt.replace("{code}", code).replace("{again}", again))
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).replace("**", "").strip()
+    if not 20 <= len(text) <= 1200 or "def price" in text:
+        raise ServiceError("the AI did not return a usable rule")
+    return text
 
 
 async def find_readings(ask, rule, focus):

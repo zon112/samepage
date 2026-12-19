@@ -105,9 +105,16 @@ def json_list(text):
 def sample_orders(versions, orders, rule):
     """A few orders that show how the versions differ, plus some ordinary ones."""
     picks = set(pick_questions({v["id"]: v["results"] for v in versions}, orders, rule))
-    plain = [i for i, o in enumerate(orders) if not o[1]]
+    plain, group = ([i for i, o in enumerate(orders) if o[1] is m] for m in (False, True))
     start = plain[:4] if find_unit(rule) != "dollar" else []
-    return sorted(picks | set(start) | {plain[len(plain) * k // 5] for k in range(1, 5)})
+    return sorted(picks | set(start) | {part[len(part) * k // 5] for part in (plain, group) if part for k in range(1, 5)})
+
+
+def breaks_limit(meaning, rule):
+    """True if the rule says "over $50" but the reading counts exactly $50 as well."""
+    return any(re.search(rf"\$\s?{re.escape(n)}(?![\d.]*\d) or (?:more|above|over)\b|\bat least \$\s?{re.escape(n)}(?![\d.]*\d)", meaning, re.I)
+               for n in re.findall(r"\b(?:over|above|more than) \$\s?([\d,]+(?:\.\d+)?)", rule, re.I)
+               if not re.search(rf"(?:\$\s?{re.escape(n)} or more|(?:at least|spend|from|to) \$\s?{re.escape(n)})\b", rule, re.I))
 
 
 def parse_readings(text):

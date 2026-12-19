@@ -123,7 +123,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <div><span class="n">1</span><h3>AIs read your rule in different ways</h3><p>{% if qwen_on %}Qwen Cloud writes the code. Then Qwen and a separate model on Nosana each look for other ways to read the same words.{% else %}{{ nosana }} writes the code, then looks for other ways to read the same words.{% endif %} Every reading must quote your rule, or we drop it.</p></div>
 <div><span class="n">2</span><h3>Every version runs for real</h3><p>Daytona gives each version its own sandbox with the internet blocked. They all price the same test orders, up to 200 of them. Then the AI checks those real prices and throws out readings that make no sense.</p></div>
 <div><span class="n">3</span><h3>You answer only what matters</h3><p>SamePage picks the few orders that tell the versions apart. You and your teammates each say what the customer should pay.</p></div>
-<div><span class="n">4</span><h3>The right price stays right</h3><p>You get code that matches your answers and a clearer rule. SamePage tests the new wording on the AI again, then gives you a test file that fails if anyone breaks the price later.</p></div>
+<div><span class="n">4</span><h3>The right price stays right</h3><p>You get code that matches your answers and a clearer rule. SamePage tests the new wording by having the AI write code from it again. You also get a test file that fails if anyone breaks the price later.</p></div>
 </div>
 </section>
 
@@ -235,9 +235,9 @@ function result(){
     people.forEach((p,k)=>tr.append(el("td",{className:"num"+(k&&!same(p.answers[i],me.answers[i])?" bad":""),textContent:money(p.answers[i])})));
     tr.append(el("td",{className:"num "+(off[i]?"bad":"ok"),textContent:money(code.results[x.index])}));t.append(tr)});
   const ex=rep.questions.map((x,i)=>me.answers[i]==="none"?null:"- "+does(x)+": they pay "+money(me.answers[i])+".").filter(Boolean);
-  const clear=rep.rule+(best&&best.id!=="code"?"\n\nTo be clear: "+best.meaning:twin&&!bad?"\n\nTo be clear: "+twin.meaning:"")+(ex.length?"\n\nCheck these examples:\n"+ex.join("\n"):"");
+  let clear=rep.rule+(best&&best.id!=="code"?"\n\nTo be clear: "+best.meaning:twin&&!bad?"\n\nTo be clear: "+twin.meaning:"")+(ex.length?"\n\nCheck these examples:\n"+ex.join("\n"):"");
   const cp=el("button",{type:"button",className:"alt",textContent:"Copy the clearer rule"});cp.onclick=()=>copy(clear,cp);
-  const says=best&&best.id!=="code"?best.meaning:twin&&!bad?twin.meaning:"",share=el("button",{type:"button",className:"alt",textContent:"Copy a rule card link"});
+  let says=best&&best.id!=="code"?best.meaning:twin&&!bad?twin.meaning:"";const pre=el("pre",{textContent:clear}),share=el("button",{type:"button",className:"alt",textContent:"Copy a rule card link"});
   share.onclick=()=>copy(location.origin+location.pathname+"#card="+enc({r:rep.rule,m:says,u:rep.unit,g:rep.group,e:rep.questions.map((x,i)=>[x.total,x.member?1:0,me.answers[i]]).filter(x=>x[2]!=="none"),p:people.slice(1).filter(p=>odd(p)<0).map(p=>p.name)}),share);
   const tests=testFile(best,me),count=best?rep.orders.length:ex.length,dl=el("button",{type:"button",textContent:"Download "+count+" tests"});
   dl.onclick=()=>{const u=URL.createObjectURL(new Blob([tests],{type:"text/x-python"})),l=el("a",{href:u,download:"test_pricing.py"});document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
@@ -247,26 +247,27 @@ function result(){
   if(rep.questions.length>1)parts.push(el("details",{open:people.length>1},el("summary",{textContent:"See every answer"}),el("div",{className:"scroll"},t)));
   if(bad&&best){const c2=el("button",{type:"button",className:"alt",textContent:"Copy the code"});c2.onclick=()=>copy(best.code,c2);
     parts.push(el("details",{open:true},el("summary",{textContent:"Fix the code"}),el("p",{textContent:"This version gives your price every time"+(best.sandbox?", and it has already run on all "+rep.orders.length+" orders in Daytona.":".")}),el("pre",{textContent:best.code}),c2))}
-  parts.push(el("details",{open:bad},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),el("pre",{textContent:clear}),el("div",{className:"row"},cp,share),best&&clear!==rep.rule?proof(clear,best,bad&&!mine?wrong:0):null));
+  parts.push(el("details",{open:bad},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),pre,el("div",{className:"row"},cp,share),best?proof(best,bad&&!mine?wrong:0,ex.map(x=>x.slice(2)),(text,steps)=>{clear=text;says=steps;pre.textContent=text}):null));
   if(count)parts.push(el("details",{},el("summary",{textContent:"Keep it fixed"}),el("p",{textContent:"This test file fails if anyone changes the prices by accident. It works with pytest."}),dl));
   parts.push(team(),story(),versions());
   if(rep.problems&&rep.problems.length)parts.push(el("p",{className:"note",textContent:"Not everything ran: "+rep.problems.join("; ")}));
   put(...parts);title.focus({preventScroll:true});toPanel();
 }
-function proof(clear,best,wrong){
-  const total=rep.orders.length,rule=rep.rule,b=el("button",{type:"button",textContent:"Test the clearer rule"}),out=el("div",{className:"proof"});out.setAttribute("role","status");
-  b.onclick=async()=>{b.disabled=true;const t0=Date.now(),time=el("span",{textContent:"Writing new code 3 times, then running it on the same orders. 0 seconds"}),tick=setInterval(()=>{time.textContent=time.textContent.replace(/\d+ seconds$/,Math.round((Date.now()-t0)/1000)+" seconds")},1000);
-    out.replaceChildren(el("div",{className:"row"},el("span",{className:"spin"}),time));
+function proof(best,wrong,examples,use){
+  const total=rep.orders.length,rule=rep.rule,b=el("button",{type:"button",textContent:"Rewrite it and test it"}),out=el("div",{className:"proof"});out.setAttribute("role","status");
+  b.onclick=async()=>{b.disabled=true;const t0=Date.now(),time=el("span",{textContent:"0 seconds"}),tick=setInterval(()=>{time.textContent=Math.round((Date.now()-t0)/1000)+" seconds"},1000);
+    out.replaceChildren(el("div",{className:"row"},el("span",{className:"spin"}),time),el("p",{textContent:"Rewriting the rule as steps, having the AI write new code from it 3 times, then running each one in Daytona."}));
     let d=null,problem="The test didn't finish. Try again.";
-    try{const r=await fetch("/api/recheck",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rule:rule,clearer:clear})});d=await r.json();if(d.error||!r.ok||d.orders!==total){problem=d.error||problem;d=null}}catch(e){d=null}
-    clearInterval(tick);b.disabled=false;b.textContent="Test it again";
+    try{const r=await fetch("/api/clearer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rule:rule,code:best.code,examples:examples})});d=await r.json();if(d.error||!r.ok){problem=d.error||problem;d=null}}catch(e){d=null}
+    clearInterval(tick);b.disabled=false;
     if(!d){out.replaceChildren(el("p",{className:"err",textContent:problem}));return}
-    const miss=d.tries.map(v=>v.results.filter((x,i)=>!same(x,best.results[i])).length),ok=miss.filter(n=>!n).length,all=ok===miss.length,t=el("table");
+    b.textContent="Try another rewrite";use(d.clearer,d.steps);
+    const n=d.tries.length,ok=d.tries.filter(v=>!v.wrong).length,all=ok===n,t=el("table");
     t.append(el("tr",{},el("th",{textContent:"Code written from"}),el("th",{textContent:"Orders charged wrongly"})));
     if(wrong)t.append(el("tr",{},el("td",{textContent:"The old rule"}),el("td",{className:"num bad",textContent:wrong+" of "+total})));
-    miss.forEach((n,i)=>t.append(el("tr",{},el("td",{textContent:"The clearer rule, try "+(i+1)}),el("td",{className:"num "+(n?"bad":"ok"),textContent:n+" of "+total}))));
-    out.replaceChildren(el("p",{},el("strong",{textContent:all?"The clearer rule works. ":"The clearer rule still leaves room for doubt. "}),all?"The AI got your price on every order, "+miss.length+(miss.length===1?" time":" times")+" out of "+miss.length+".":"The AI got every price right "+ok+(ok===1?" time":" times")+" out of "+miss.length+". Add another example to it, or use the fixed code above."),el("div",{className:"scroll"},t))};
-  return el("div",{style:"margin-top:18px"},el("p",{textContent:"Does the new wording work? Have the AI write the code 3 more times from it, and see if the prices come out right."}),b,out)}
+    d.tries.forEach((v,i)=>t.append(el("tr",{},el("td",{textContent:"The clearer rule, try "+(i+1)}),el("td",{className:"num "+(v.wrong?"bad":"ok"),textContent:v.wrong+" of "+total}))));
+    out.replaceChildren(el("p",{},el("strong",{textContent:all?"The clearer rule works. ":"The clearer rule can still be misread. "}),all?"The AI only saw the new words, and it got every price right "+ok+" out of "+n+(n===1?" time.":" times."):"The AI got every price right "+ok+" out of "+n+" times. Try another rewrite, or use the fixed code above."),el("div",{className:"scroll"},t))};
+  return el("div",{style:"margin-top:18px"},el("p",{textContent:"Will an AI get it right next time? SamePage can rewrite the rule as exact steps, then check that new code written from it charges your price."}),b,out)}
 function story(){
   const n=rep.versions.length-1,out=(rep.rejected||[]),mine=rep.versions[0].by==="you",live=rep.source==="live",ms=rep.sandboxMs||Math.max(...rep.versions.map(v=>v.ms));
   const li=t=>el("li",{textContent:t});
@@ -282,7 +283,7 @@ function card(d){
   const t=el("table");t.append(el("tr",{},el("th",{textContent:"Order"}),el("th",{textContent:"Customer pays"})));
   d.e.slice(0,6).forEach(x=>t.append(el("tr",{},el("td",{textContent:row({total:Number(x[0]),member:!!x[1]})}),el("td",{className:"num ok",textContent:money(Number(x[2]))}))));
   const b=el("button",{type:"button",textContent:"Check your own rule"});b.onclick=()=>{history.replaceState(null,"",location.pathname);$("picker").hidden=false;pressed($("own"));ownForm()};
-  $("picker").hidden=true;put(el("p",{className:"count",textContent:"Rule card"}),el("h3",{className:"big",textContent:"This is what the rule means"}),ruleBox(),d.m?el("p",{},el("strong",{textContent:"To be clear: "}),String(d.m).slice(0,240)):null,el("div",{className:"scroll"},t),
+  $("picker").hidden=true;put(el("p",{className:"count",textContent:"Rule card"}),el("h3",{className:"big",textContent:"This is what the rule means"}),ruleBox(),d.m?el("p",{style:"white-space:pre-line"},el("strong",{textContent:"To be clear: "}),String(d.m).slice(0,900)):null,el("div",{className:"scroll"},t),
     el("p",{className:"note",textContent:"The rule's owner set these prices."+(Array.isArray(d.p)&&d.p.length?" Same answers from: "+d.p.slice(0,8).map(x=>String(x).slice(0,24)).join(", ")+".":"")}),b)}
 function versions(){const tb=el("table");tb.append(el("tr",{},...["Version","How it read the rule","Written by","Sandbox"].map(h=>el("th",{textContent:h}))));
   rep.versions.forEach(v=>tb.append(el("tr",{},el("td",{textContent:v.id==="code"?(v.by==="you"?"Your code":"AI's code"):v.label}),el("td",{textContent:v.meaning}),el("td",{textContent:v.by}),el("td",{className:"note",textContent:v.sandbox?v.sandbox+", "+(v.ms/1000).toFixed(1)+" s":"Not used"}))));
