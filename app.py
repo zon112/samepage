@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 7
+BUILD = 8
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -52,7 +52,7 @@ def home(request: Request):
 async def health():
     keys = ("DAYTONA_API_KEY", "QWEN_API_KEY", "NOSANA_API_KEY")
     return {**{k: bool(os.getenv(k, "").strip()) for k in keys}, "build": BUILD,
-            "second_model": await services.second_model()}
+            "second_model": await services.second_model(), "models": services.catalog["ids"]}
 
 
 @app.post("/api/run")
@@ -67,6 +67,8 @@ async def run(req: RunRequest):
         return fail(problem)
     if too_busy():
         return fail("A lot of people are testing rules right now. Try again in a few minutes, or use the example.", 429)
+
+    began = time.perf_counter()
 
     async def own_code():
         return pasted or await services.write_code(rule)
@@ -99,9 +101,17 @@ async def run(req: RunRequest):
     problems += more
     if not any(v["id"] == "code" for v in ran) or len(ran) < 2:
         return fail("The code couldn't be run in the sandboxes. Try again, or use the example.", 502, detail=problems)
-    tried = len(ran)
+    tried, sandbox_ms = len(ran), max(v["ms"] for v in ran)
+    readings = [v for v in ran if v["id"] != "code"]
+    out = {v["id"]: "It gives a negative price" for v in readings if min(v["results"]) < 0}
+    out = {**await services.review(rule, readings, orders, core.sample_orders(ran, orders, rule)), **out}
+    if len(out) == len(readings):
+        out = {}
+    rejected = [{"meaning": v["meaning"], "reason": out[v["id"]]} for v in readings if v["id"] in out]
+    ran = [v for v in ran if v["id"] not in out]
     ran = core.drop_repeats(ran)
-    return {**core.make_report(rule, orders, ran), "tried": tried, "problems": problems, "source": "live",
+    return {**core.make_report(rule, orders, ran), "tried": tried, "rejected": rejected, "sandboxMs": sandbox_ms, "seconds": round(time.perf_counter() - began, 1),
+            "problems": problems, "source": "live",
             "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
 
 

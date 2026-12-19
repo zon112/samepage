@@ -92,13 +92,26 @@ def quote_in_rule(quote, rule):
     return bool(norm(quote)) and norm(quote) in norm(rule)
 
 
-def parse_readings(text):
-    """Pull the JSON list out of a model reply."""
+def json_list(text):
+    """Cut the JSON list out of a model reply."""
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
     start, end = text.find("["), text.rfind("]")
     if start < 0 or end <= start:
         raise ValueError("no JSON list in the reply")
-    data = json.loads(text[start:end + 1], strict=False)
+    return text[start:end + 1]
+
+
+def sample_orders(versions, orders, rule):
+    """A few orders that show how the versions differ, plus some ordinary ones."""
+    picks = set(pick_questions({v["id"]: v["results"] for v in versions}, orders, rule))
+    plain = [i for i, o in enumerate(orders) if not o[1]]
+    start = plain[:4] if find_unit(rule) != "dollar" else []
+    return sorted(picks | set(start) | {plain[len(plain) * k // 5] for k in range(1, 5)})
+
+
+def parse_readings(text):
+    """Pull the JSON list out of a model reply."""
+    data = json.loads(json_list(text), strict=False)
     return [d for d in data if isinstance(d, dict) and d.get("code") and d.get("meaning")]
 
 

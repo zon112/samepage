@@ -1,5 +1,5 @@
 """The three sponsor services. Keys come from environment variables and are never logged."""
-import asyncio, os, re, secrets, time
+import asyncio, json, os, re, secrets, time
 import httpx
 import core
 
@@ -29,10 +29,28 @@ Rules:
 - Do not add anything the rule does not mention.
 - Each version is a Python function: def price(amount, member)
   amount is {amount}, member is {member}, and it returns the full amount paid including any shipping.
+- Make the code do exactly what its sentence says, including at whole numbers.
 - No imports and no printing.
 
 Return only JSON, in this form:
 [{{"quote": "two to six words copied from the rule", "meaning": "one short sentence, under 20 words, that a shop owner would understand", "code": "def price(amount, member):\\n    ..."}}]"""
+
+
+REVIEW = """A shop wrote this pricing rule:
+"{rule}"
+
+Each reading below says how someone understood the rule, then shows the real prices their code gives.
+
+{readings}
+
+Find readings to throw out. Only use these reasons:
+1. The prices don't match what the sentence says.
+2. The reading contradicts the plain words of the rule.
+3. No sensible shop owner would mean it.
+If you are unsure, keep the reading.
+
+Return only JSON. Use [] if every reading is fine:
+[{{"id": "A", "reason": "under 12 words"}}]"""
 
 
 class ServiceError(Exception):
@@ -153,6 +171,22 @@ async def find_readings(ask, rule, focus):
         if good:
             return good[:3]
     raise ServiceError("the model's readings failed our checks")
+
+
+async def review(rule, versions, orders, picks):
+    """A second look at each reading, using the prices that came back from the sandboxes. Returns {id: reason}."""
+    unit, group = core.find_unit(rule), core.find_group(rule) or "member"
+    say = lambda i: f"{'$%s order' % orders[i][0] if unit == 'dollar' else '%s %s(s)' % (orders[i][0], unit)}{', ' + group if orders[i][1] else ''}: ${versions_prices[i]:.2f}"
+    blocks = []
+    for v in versions:
+        versions_prices = v["results"]
+        blocks.append(f"{v['id']}. {v['meaning']}\n   " + "; ".join(say(i) for i in picks))
+    try:
+        found = json.loads(core.json_list(await nosana(REVIEW.format(rule=rule, readings="\n".join(blocks)))), strict=False)
+        ids = {v["id"] for v in versions}
+        return {d["id"]: str(d.get("reason", ""))[:120] for d in found if isinstance(d, dict) and d.get("id") in ids}
+    except (ServiceError, ValueError):
+        return {}
 
 
 def daytona_client():

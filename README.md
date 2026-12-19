@@ -8,8 +8,11 @@ Built for Daytona HackSprint Singapore, 19 December 2026.
 1. You type a rule, such as "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."
 2. Qwen Cloud writes the code (or you paste yours) and finds up to three other readings. A separate model on Nosana looks for three more. If no Qwen Cloud key is set, Nosana does both jobs.
 3. Daytona runs every version in its own offline sandbox on the same orders (up to 200).
-4. SamePage picks a few orders that tell the versions apart and asks each person what the customer should pay.
-5. You see people and code side by side, with corrected code, a clearer rule and a pytest file to keep it fixed.
+4. The AI checks the real prices and throws out readings that don't fit the rule.
+5. SamePage picks a few orders that tell the remaining versions apart and asks each person what the customer should pay.
+6. You see people and code side by side, with corrected code, a rule card you can share as a link, and a pytest file to keep it fixed.
+
+Nothing is stored. Teammate links and rule cards carry their data inside the link.
 
 ## Files
 | File | Job |

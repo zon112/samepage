@@ -71,7 +71,7 @@ textarea,input{width:100%;font:inherit;color:inherit;background:#fff;border:2px 
 .err{background:var(--redbg);color:#7c151b;border-radius:8px;padding:13px 16px;margin-top:14px}
 .note{color:var(--soft);font-size:16px}
 .spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--navy);animation:s 1s linear infinite;flex:none}@keyframes s{to{transform:rotate(1turn)}}
-.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:24px}.steps p{margin-top:8px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:24px}.steps p{margin-top:8px}
 .steps .n{font:800 46px/1 var(--head);color:#8ba3bd;display:block;margin-bottom:10px}
 .sheet{border:1px solid var(--line);border-radius:12px;overflow:hidden}.sheet .scroll{margin:0}.sheet tr:last-child td{border-bottom:0}
 footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
@@ -119,8 +119,9 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <h2>How it works</h2>
 <div class="steps">
 <div><span class="n">1</span><h3>AIs read your rule in different ways</h3><p>{% if qwen_on %}Qwen Cloud writes the code. Then Qwen and a separate model on Nosana each look for other ways to read the same words.{% else %}{{ nosana }} writes the code, then looks for other ways to read the same words.{% endif %} Every reading must quote your rule, or we drop it.</p></div>
-<div><span class="n">2</span><h3>Every version runs for real</h3><p>Daytona gives each version its own sandbox with the internet blocked. They all price the same test orders, up to 200 of them.</p></div>
-<div><span class="n">3</span><h3>You answer only what matters</h3><p>SamePage picks the few orders that tell the versions apart. Your answers show which version is right. You leave with fixed code, a clearer rule and a test file.</p></div>
+<div><span class="n">2</span><h3>Every version runs for real</h3><p>Daytona gives each version its own sandbox with the internet blocked. They all price the same test orders, up to 200 of them. Then the AI checks those real prices and throws out readings that make no sense.</p></div>
+<div><span class="n">3</span><h3>You answer only what matters</h3><p>SamePage picks the few orders that tell the versions apart. You and your teammates each say what the customer should pay.</p></div>
+<div><span class="n">4</span><h3>The right price stays right</h3><p>You get code that matches your answers, a rule card to share and a test file that fails if anyone breaks the price later.</p></div>
 </div>
 </section>
 
@@ -143,7 +144,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><td><strong>The problem</strong></td><td>AI writes code from one-line rules and fills in the gaps itself. Quick checks pass, and then some customers are charged the wrong amount.</td></tr>
 <tr><td><strong>Who it's for</strong></td><td>Anyone turning a pricing rule into code: shop owners, small teams and developers working alone with an AI.</td></tr>
 <tr><td><strong>What's different</strong></td><td>An AI can tell you a rule is vague. It can't tell you that Sam reads it differently from you. SamePage asks each person separately, and the code has to answer the same questions.</td></tr>
-<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a clearer rule and a test file. No account needed.</td></tr>
+<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a rule card your team can open from a link, and a test file. No account needed.</td></tr>
 </table></div></div>
 </section>
 
@@ -222,6 +223,8 @@ function result(){
   const ex=rep.questions.map((x,i)=>me.answers[i]==="none"?null:"- "+does(x)+": they pay "+money(me.answers[i])+".").filter(Boolean);
   const clear=rep.rule+(best&&best.id!=="code"?"\n\nTo be clear: "+best.meaning:twin&&!bad?"\n\nTo be clear: "+twin.meaning:"")+(ex.length?"\n\nCheck these examples:\n"+ex.join("\n"):"");
   const cp=el("button",{type:"button",className:"alt",textContent:"Copy the clearer rule"});cp.onclick=()=>copy(clear,cp);
+  const says=best&&best.id!=="code"?best.meaning:twin&&!bad?twin.meaning:"",share=el("button",{type:"button",className:"alt",textContent:"Copy a rule card link"});
+  share.onclick=()=>copy(location.origin+location.pathname+"#card="+enc({r:rep.rule,m:says,u:rep.unit,g:rep.group,e:rep.questions.map((x,i)=>[x.total,x.member?1:0,me.answers[i]]).filter(x=>x[2]!=="none"),p:people.slice(1).filter(p=>odd(p)<0).map(p=>p.name)}),share);
   const tests=testFile(best,me),count=best?rep.orders.length:ex.length,dl=el("button",{type:"button",textContent:"Download "+count+" tests"});
   dl.onclick=()=>{const u=URL.createObjectURL(new Blob([tests],{type:"text/x-python"})),l=el("a",{href:u,download:"test_pricing.py"});document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)};
   const parts=[ruleBox(),el("div",{className:"verdict "+(bad?"bad":"good")},title,el("p",{textContent:line})),pay];
@@ -230,12 +233,29 @@ function result(){
   if(rep.questions.length>1)parts.push(el("details",{open:people.length>1},el("summary",{textContent:"See every answer"}),el("div",{className:"scroll"},t)));
   if(bad&&best){const c2=el("button",{type:"button",className:"alt",textContent:"Copy the code"});c2.onclick=()=>copy(best.code,c2);
     parts.push(el("details",{open:true},el("summary",{textContent:"Fix the code"}),el("p",{textContent:"This version gives your price every time"+(best.sandbox?", and it has already run on all "+rep.orders.length+" orders in Daytona.":".")}),el("pre",{textContent:best.code}),c2))}
-  parts.push(el("details",{open:bad&&!best},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),el("pre",{textContent:clear}),cp));
+  parts.push(el("details",{open:bad&&!best},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),el("pre",{textContent:clear}),el("div",{className:"row"},cp,share)));
   if(count)parts.push(el("details",{},el("summary",{textContent:"Keep it fixed"}),el("p",{textContent:"This test file fails if anyone changes the prices by accident. It works with pytest."}),dl));
-  parts.push(team(),versions());
+  parts.push(team(),story(),versions());
   if(rep.problems&&rep.problems.length)parts.push(el("p",{className:"note",textContent:"Not everything ran: "+rep.problems.join("; ")}));
   put(...parts);title.focus({preventScroll:true});toPanel();
 }
+function story(){
+  const n=rep.versions.length-1,out=(rep.rejected||[]),mine=rep.versions[0].by==="you",live=rep.source==="live",ms=rep.sandboxMs||Math.max(...rep.versions.map(v=>v.ms));
+  const li=t=>el("li",{textContent:t});
+  return el("details",{},el("summary",{textContent:"What SamePage just did"}),el("ol",{},
+    li(mine?"Took the code you pasted.":"Asked an AI to turn the rule into code."),
+    li("Asked for other ways to read the same words, and dropped any that didn't quote the rule."),
+    li("Ran "+rep.tried+" versions in "+rep.tried+" separate Daytona sandboxes with the internet off. The slowest took "+(ms/1000).toFixed(1)+" seconds."),
+    li("Compared "+rep.tried+" prices for each of "+rep.orders.length+" orders. The versions we kept disagree on "+rep.differ+"."),
+    li(out.length?"Threw out "+out.length+(out.length===1?" reading":" readings")+" after checking the real prices: "+out.map(o=>"“"+o.meaning.replace(/[.]$/,"")+"” ("+(o.reason||"it didn't fit the rule").replace(/[.]$/,"")+")").join("; ")+".":"Left out repeats and readings that don't fit the rule, which leaves "+n+" to compare with the code."),
+    li("Picked "+rep.questions.length+(rep.questions.length===1?" order":" orders")+" that "+(rep.questions.length===1?"tells":"tell")+" those versions apart, and asked you about "+(rep.questions.length===1?"it.":"them."))))}
+function card(d){
+  rep={rule:String(d.r).slice(0,400),unit:String(d.u||"dollar").slice(0,20),group:d.g?String(d.g).slice(0,20):null,questions:[],versions:[],orders:[]};
+  const t=el("table");t.append(el("tr",{},el("th",{textContent:"Order"}),el("th",{textContent:"Customer pays"})));
+  d.e.slice(0,6).forEach(x=>t.append(el("tr",{},el("td",{textContent:row({total:Number(x[0]),member:!!x[1]})}),el("td",{className:"num ok",textContent:money(Number(x[2]))}))));
+  const b=el("button",{type:"button",textContent:"Check your own rule"});b.onclick=()=>{history.replaceState(null,"",location.pathname);$("picker").hidden=false;pressed($("own"));ownForm()};
+  $("picker").hidden=true;put(el("p",{className:"count",textContent:"Rule card"}),el("h3",{className:"big",textContent:"This is what the rule means"}),ruleBox(),d.m?el("p",{},el("strong",{textContent:"To be clear: "}),String(d.m).slice(0,240)):null,el("div",{className:"scroll"},t),
+    el("p",{className:"note",textContent:"The rule's owner set these prices."+(Array.isArray(d.p)&&d.p.length?" Same answers from: "+d.p.slice(0,8).map(x=>String(x).slice(0,24)).join(", ")+".":"")}),b)}
 function versions(){const tb=el("table");tb.append(el("tr",{},...["Version","How it read the rule","Written by","Sandbox"].map(h=>el("th",{textContent:h}))));
   rep.versions.forEach(v=>tb.append(el("tr",{},el("td",{textContent:v.id==="code"?(v.by==="you"?"Your code":"AI's code"):v.label}),el("td",{textContent:v.meaning}),el("td",{textContent:v.by}),el("td",{className:"note",textContent:v.sandbox?v.sandbox+", "+(v.ms/1000).toFixed(1)+" s":"Not used"}))));
   return el("details",{},el("summary",{textContent:"See every version and its sandbox"}),el("div",{className:"scroll"},tb))}
@@ -288,6 +308,7 @@ if(location.hash.startsWith("#ask="))try{const d=dec(location.hash.slice(5));if(
   const n=String(d.n).slice(0,24);mate=true;$("picker").hidden=true;
   quiz(n,a=>{const code=enc({n:n,r:rep.rule,a:a}),b=el("button",{type:"button",textContent:"Copy your reply code"});b.onclick=()=>copy(code,b);put(el("h3",{className:"big",textContent:"Thanks, "+n}),el("p",{textContent:"Send this code back to the person who asked you."}),el("pre",{textContent:code}),b)});
   $("try").scrollIntoView()}catch(e){mate=false}
+if(location.hash.startsWith("#card="))try{const d=dec(location.hash.slice(6));if(!Array.isArray(d.e))throw 0;card(d);mate=true;$("try").scrollIntoView()}catch(e){mate=false;$("picker").hidden=false}
 if(!mate)start(DEMOS[0],true);
 })();
 </script>
