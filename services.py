@@ -100,25 +100,56 @@ def daytona_client():
     return AsyncDaytona(DaytonaConfig(api_key=key))
 
 
-async def run_in_sandbox(d, source, orders):
-    """One new sandbox with the internet blocked: run one version on every order, then delete it."""
+async def run_current(d, script):
+    """Daytona v2 (app.daytona.com keys)."""
     from daytona.v2 import NetworkPolicyInput
-    marker = "R" + secrets.token_hex(8) + ":"
-    began = time.perf_counter()
-    box = None
+    box = await d.v2.create(network_policy=NetworkPolicyInput(block_all=True), wait_seconds=60)
     try:
-        box = await d.v2.create(network_policy=NetworkPolicyInput(block_all=True), wait_seconds=60)
         if box.state != "started":
             await box.wait()
-        done = await box.exec(argv=["python3", "-c", core.build_script(source, orders, marker)], execution_timeout=20)
-        out = core.parse_output(done.output, marker, len(orders))
-        return {"results": out, "sandbox": str(box.id), "ms": round((time.perf_counter() - began) * 1000)}
+        done = await box.exec(argv=["python3", "-c", script], execution_timeout=20)
+        return str(box.id), done.output
     finally:
-        if box is not None:
-            try:
-                await d.v2.delete(box)
-            except Exception:
-                pass
+        try:
+            await d.v2.delete(box)
+        except Exception:
+            pass
+
+
+async def run_original(d, script):
+    """Daytona v0 (app.daytona.io keys)."""
+    from daytona.v0 import CreateSandboxFromSnapshotParams
+    box = await d.v0.create(CreateSandboxFromSnapshotParams(language="python", network_block_all=True, ephemeral=True,
+                                                            auto_stop_interval=5), timeout=60)
+    try:
+        done = await box.process.code_run(script, timeout=20)
+        return str(box.id), done.result
+    finally:
+        try:
+            await d.v0.delete(box)
+        except Exception:
+            pass
+
+
+platform = {"use": None}
+
+
+async def run_in_sandbox(d, source, orders):
+    """One new sandbox with the internet blocked: run one version on every order, then delete it."""
+    from daytona import DaytonaAuthenticationError
+    marker = "R" + secrets.token_hex(8) + ":"
+    script = core.build_script(source, orders, marker)
+    began = time.perf_counter()
+    if platform["use"] == "v0":
+        box, text = await run_original(d, script)
+    else:
+        try:
+            box, text = await run_current(d, script)
+        except DaytonaAuthenticationError:
+            box, text = await run_original(d, script)
+            platform["use"] = "v0"
+    return {"results": core.parse_output(text, marker, len(orders)), "sandbox": box,
+            "ms": round((time.perf_counter() - began) * 1000)}
 
 
 async def run_all(versions, orders):

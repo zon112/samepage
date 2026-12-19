@@ -13,6 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 EXAMPLE = json.loads((HERE / "example.json").read_text(encoding="utf-8"))
 recent = deque()
+BUILD = 2
 
 
 def too_busy(limit=12, window=600):
@@ -40,7 +41,7 @@ def home():
 @app.get("/api/health")
 def health():
     keys = ("DAYTONA_API_KEY", "QWEN_API_KEY", "NOSANA_API_KEY")
-    return {k: bool(os.getenv(k, "").strip()) for k in keys}
+    return {**{k: bool(os.getenv(k, "").strip()) for k in keys}, "build": BUILD}
 
 
 @app.post("/api/run")
