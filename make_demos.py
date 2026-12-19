@@ -1,4 +1,4 @@
-"""Builds demos.json from versions written by hand. Saved live runs can replace them."""
+"""Builds demos-by-hand.json, a fallback for demos.json, from versions written by hand."""
 import json, subprocess, sys
 import core
 
@@ -35,6 +35,6 @@ for title, rule, versions in DEMOS:
         text = subprocess.run([sys.executable, "-I", "-c", core.build_script(code, orders, "M:")], capture_output=True, text=True, check=True).stdout
         done.append(dict(id="ABCD"[n - 1] if n else "code", label=f"Reading {'ABCD'[n - 1]}" if n else "Your code", by="written by hand",
                          meaning=meaning or "The code being checked", quote=quote, code=code, results=core.parse_output(text, "M:", len(orders)), sandbox="", ms=0))
-    out.append({"title": title, **core.make_report(rule, orders, done), "tried": len(done), "source": "hand", "ranAt": "", "problems": []})
+    out.append({"title": title, **core.make_report(rule, orders, done), "tried": len(done), "assumed": "Written by hand", "seconds": 0, "source": "hand", "ranAt": "", "problems": []})
     print(title, len(orders), out[-1]["differ"], [(q["total"], q["member"], q["options"]) for q in out[-1]["questions"]])
-json.dump(out, open("demos.json", "w"))
+json.dump(out, open("demos-by-hand.json", "w"))

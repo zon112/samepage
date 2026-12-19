@@ -2,7 +2,7 @@ import asyncio, json, time
 from collections import deque
 from pathlib import Path
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from pydantic import BaseModel
 import core, os, services
@@ -13,10 +13,11 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 4
+BUILD = 7
+NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
-def too_busy(limit=12, window=600):
+def too_busy(limit=20, window=600):
     """Protects the API credits. Counted per server instance."""
     now = time.time()
     while recent and now - recent[0] > window:
@@ -39,18 +40,19 @@ def summary(d):
     return {"gap": max(gaps, default=0), "ms": max(v["ms"] for v in d["versions"])}
 
 
-@app.get("/", response_class=HTMLResponse)
-def home():
+@app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
+def home(request: Request):
     data = json.dumps(DEMOS).replace("<", "\\u003c")
     rows = [{**d, **summary(d)} for d in DEMOS]
-    return env.get_template("index.html").render(demos=rows, data=data, qwen_on=services.qwen_on(),
+    return env.get_template("index.html").render(demos=rows, data=data, qwen_on=services.qwen_on(), nosana=NOSANA, site=f"https://{request.url.netloc}",
                                                  live=all(d["source"] == "live" for d in DEMOS))
 
 
 @app.get("/api/health")
-def health():
+async def health():
     keys = ("DAYTONA_API_KEY", "QWEN_API_KEY", "NOSANA_API_KEY")
-    return {**{k: bool(os.getenv(k, "").strip()) for k in keys}, "build": BUILD}
+    return {**{k: bool(os.getenv(k, "").strip()) for k in keys}, "build": BUILD,
+            "second_model": await services.second_model()}
 
 
 @app.post("/api/run")
@@ -69,15 +71,16 @@ async def run(req: RunRequest):
     async def own_code():
         return pasted or await services.write_code(rule)
 
-    first, first_name = (services.qwen, "Qwen Cloud") if services.qwen_on() else (services.nosana, "Nosana")
+    first, first_name = (services.qwen, "Qwen Cloud") if services.qwen_on() else (services.nosana, NOSANA)
     code, q, n = await asyncio.gather(own_code(), services.find_readings(first, rule, 0),
-                                      services.find_readings(services.nosana, rule, 1), return_exceptions=True)
+                                      services.second_readings(rule), return_exceptions=True)
     problems = []
     if isinstance(code, Exception):
         return fail("The AI that writes your code didn't respond. Try again, or use the example.", 502, detail=[str(code)[:300]])
     versions = [{"id": "code", "label": "Your code", "by": "you" if pasted else first_name,
                  "meaning": "The code being checked", "quote": "", "code": code}]
-    for name, found in ((first_name, q), ("Nosana", n)):
+    second = n if isinstance(n, tuple) else (NOSANA, n)
+    for name, found in ((first_name, q), second):
         if isinstance(found, Exception):
             problems.append(f"{name}: {str(found)[:200]}")
             continue
@@ -100,3 +103,23 @@ async def run(req: RunRequest):
     ran = core.drop_repeats(ran)
     return {**core.make_report(rule, orders, ran), "tried": tried, "problems": problems, "source": "live",
             "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
+
+
+@app.post("/api/agent")
+async def agent(req: RunRequest):
+    """The same check in a short form that an AI agent can read and post in a chat room."""
+    full = await run(req)
+    if isinstance(full, JSONResponse):
+        return full
+    code = full["versions"][0]
+    return {"rule": full["rule"], "orders_tested": len(full["orders"]), "orders_priced_differently": full["differ"],
+            "amount_is": full["unit"], "customer_group": full["group"], "code_checked": code["code"],
+            "questions": [{"amount": q["total"], "in_group": q["member"], "possible_prices": q["options"],
+                           "code_charges": code["results"][q["index"]]} for q in full["questions"]],
+            "readings": [{"meaning": v["meaning"], "prices": [v["results"][q["index"]] for q in full["questions"]],
+                          "code": v["code"]} for v in full["versions"][1:]]}
+
+
+@app.get("/agent.md", response_class=PlainTextResponse)
+def agent_guide(request: Request):
+    return (HERE / "agent.md").read_text(encoding="utf-8").replace("SITE", f"https://{request.url.netloc}")

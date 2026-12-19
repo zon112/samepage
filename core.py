@@ -3,16 +3,34 @@ import ast, json, re
 from collections import Counter
 
 MAX_QUESTIONS = 4
-GROUPS = ("student", "senior", "subscriber", "member")
+GROUPS = {"student": r"students?", "senior": r"seniors?", "subscriber": r"subscribers?", "resident": r"residents?",
+          "child": r"child(?:ren)?|kids?", "VIP": r"vips?", "member": r"members?|membership"}
+NOUN = r"(ticket|item|coffee|drink|book|shirt|pizza|bottle|class)(?:e?s)?"
 
 
 def find_group(rule):
     """The kind of customer the rule treats differently, or None."""
-    return next((g for g in GROUPS if re.search(rf"\b{g}s?\b", rule, re.I)), None)
+    return next((g for g, words in GROUPS.items() if re.search(rf"\b(?:{words})\b", rule, re.I)), None)
+
+
+def find_unit(rule):
+    """What the rule charges for: time, a counted thing such as "ticket", or "dollar" for an order total."""
+    time = re.search(r"\b(?:per|first|each|every|an|extra|additional) (hour|day|night)s?\b|\b(hour)ly\b|/ ?(hour|day|night)\b", rule, re.I)
+    if time:
+        return next(t for t in time.groups() if t).lower()
+    thing = re.search(rf"\b(?:buy (?:\d+|one|two|three)|per) {NOUN}\b|\b{NOUN} (?:are|is|cost|costs) \$[\d.]+", rule, re.I)
+    if thing:
+        return next(t for t in thing.groups() if t).lower()
+    return "dollar"
 
 
 def build_orders(rule):
-    """100 order totals, dense around the $ amounts in the rule. Each is tried with and without the customer group."""
+    """100 order totals, dense around the $ amounts in the rule. Each is tried with and without the customer group.
+    Rules about time use quarter hours up to 12, and rules about things use 1 to 50 of them."""
+    groups, unit = ((False, True) if find_group(rule) else (False,)), find_unit(rule)
+    if unit != "dollar":
+        amounts = [q / 4 for q in range(1, 49)] if unit == "hour" else range(1, 51)
+        return [[a, m] for a in amounts for m in groups]
     nums = [int(float(n.replace(",", ""))) for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", rule)]
     nums = [n for n in nums if 0 < n <= 100000]
     top = max(nums, default=50)
@@ -28,7 +46,7 @@ def build_orders(rule):
     while len(totals) < 100 and i < len(order):
         totals.add(max(1, grid[order[i]]))
         i += 1
-    return [[t, m] for t in sorted(totals) for m in ((False, True) if find_group(rule) else (False,))]
+    return [[t, m] for t in sorted(totals) for m in groups]
 
 
 def check_code(source):
@@ -42,7 +60,7 @@ def check_code(source):
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == "price" and len(node.args.args) == 2:
             return None
-    return "The code needs a function called price(total, member)."
+    return "The code needs a function called price(amount, member)."
 
 
 def build_script(source, orders, marker):
@@ -111,7 +129,8 @@ def differing(results):
 def pick_questions(results, orders, rule=""):
     """A small set of orders whose answers tell every distinct version apart (greedy)."""
     nums = [float(n.replace(",", "")) for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", rule)]
-    edge = max(nums, default=50)
+    unit = find_unit(rule)
+    edge = {"dollar": max(nums, default=50), "hour": 1.5}.get(unit, 3)
     names, pool, chosen = list(results), differing(results), []
     key = lambda n, qs: tuple(str(results[n][q]) for q in qs)
     while len(chosen) < MAX_QUESTIONS:
@@ -137,5 +156,5 @@ def make_report(rule, orders, versions):
         seen = {str(r[q]): r[q] for r in results.values() if r[q] != "error"}
         questions.append({"index": q, "total": orders[q][0], "member": orders[q][1],
                           "options": sorted(seen.values())})
-    return {"rule": rule, "group": find_group(rule), "orders": orders, "versions": versions, "questions": questions,
+    return {"rule": rule, "group": find_group(rule), "unit": find_unit(rule), "orders": orders, "versions": versions, "questions": questions,
             "differ": len(differing(results))}

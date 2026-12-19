@@ -1,5 +1,5 @@
 """The three sponsor services. Keys come from environment variables and are never logged."""
-import asyncio, os, secrets, time
+import asyncio, os, re, secrets, time
 import httpx
 import core
 
@@ -11,8 +11,8 @@ NOSANA_MODEL = os.getenv("NOSANA_MODEL", "qwen/qwen3.8-27b")
 WRITE = """Write one Python function for this pricing rule:
 "{rule}"
 
-Signature: def price(total, member)
-- total: the order amount in dollars before any discount
+Signature: def price(amount, member)
+- amount: {amount}
 - member: {member}
 - return: the full amount the customer pays, including any shipping
 Return only the function. No imports, no printing, no explanation."""
@@ -25,26 +25,31 @@ Look hardest at this: {focus}
 
 Rules:
 - Each reading must fit the exact words. Copy the two to six words that allow it.
+- Never contradict the plain words. "Over" and "above" leave out the exact amount, and so does "under".
 - Do not add anything the rule does not mention.
-- Each version is a Python function: def price(total, member)
-  total is the order amount in dollars before any discount, member is {member}, and it returns the full amount paid including any shipping.
+- Each version is a Python function: def price(amount, member)
+  amount is {amount}, member is {member}, and it returns the full amount paid including any shipping.
 - No imports and no printing.
 
 Return only JSON, in this form:
-[{{"quote": "two to six words copied from the rule", "meaning": "one short sentence, under 20 words, that a shop owner would understand", "code": "def price(total, member):\\n    ..."}}]"""
+[{{"quote": "two to six words copied from the rule", "meaning": "one short sentence, under 20 words, that a shop owner would understand", "code": "def price(amount, member):\\n    ..."}}]"""
 
 
 class ServiceError(Exception):
     pass
 
 
-FOCUS = ("whether a limit is checked before or after a percentage discount, and which step happens first",
-         "whether an amount exactly on the limit counts, whether the percentage discount also covers fees, and whether an offer repeats or is worked out on the original price")
+FOCUS = ("whether part of an hour is charged in full, whether a limit is checked before or after a percentage discount, and which step happens first",
+         "whether the percentage discount also covers fees, and whether an offer or a free amount repeats or is worked out on the original price")
 
 
 def fill(prompt, rule, focus=""):
     group = core.find_group(rule)
-    return prompt.format(rule=rule, focus=focus, member=f"True if the customer is a {group}, otherwise False" if group else "always False here, so ignore it")
+    unit = core.find_unit(rule)
+    amount = {"dollar": "the order total in dollars before any discount",
+              "hour": "the time in hours, which can be a fraction such as 1.25", "day": "how many days, a whole number",
+              "night": "how many nights, a whole number"}.get(unit, f"how many {unit}s the customer buys, a whole number")
+    return prompt.format(rule=rule, focus=focus, amount=amount, member=f"True if the customer is a {group}, otherwise False" if group else "always False here, so ignore it")
 
 
 async def chat(name, url, key, model, prompt):
@@ -53,25 +58,74 @@ async def chat(name, url, key, model, prompt):
     base = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.6, "max_tokens": 3000}
     quick = {"enable_thinking": False} if name == "Qwen Cloud" else {"chat_template_kwargs": {"enable_thinking": False}}
     async with httpx.AsyncClient(timeout=90) as client:
-        for body in ({**base, **quick}, base):
+        body, tries = {**base, **quick}, 0
+        while True:
+            tries += 1
             try:
                 r = await client.post(url + "/chat/completions", json=body, headers={"Authorization": f"Bearer {key}"})
             except httpx.HTTPError as e:
+                if tries < 2:
+                    continue
                 raise ServiceError(f"{name} could not be reached ({type(e).__name__})")
             if r.status_code == 400 and body is not base:
+                body = base
+                continue
+            if r.status_code in (429, 500, 502, 503, 504) and tries < 3:
+                await asyncio.sleep(1.5 * tries)
                 continue
             if r.status_code != 200:
-                detail = r.text[:200].replace(key, "[key]")
-                raise ServiceError(f"{name} answered {r.status_code}: {detail}")
-            return r.json()["choices"][0]["message"].get("content") or ""
+                raise ServiceError(f"{name} answered {r.status_code}: {r.text[:200].replace(key, '[key]')}")
+            try:
+                return r.json()["choices"][0]["message"].get("content") or ""
+            except (ValueError, KeyError, IndexError):
+                raise ServiceError(f"{name} sent an answer we couldn't read")
 
 
 def qwen(prompt):
     return chat("Qwen Cloud", QWEN_URL, os.getenv("QWEN_API_KEY", "").strip(), QWEN_MODEL, prompt)
 
 
-def nosana(prompt):
-    return chat("Nosana", NOSANA_URL, os.getenv("NOSANA_API_KEY", "").strip(), NOSANA_MODEL, prompt)
+def nosana(prompt, model=None):
+    return chat("Nosana", NOSANA_URL, os.getenv("NOSANA_API_KEY", "").strip(), model or NOSANA_MODEL, prompt)
+
+
+catalog = {"ids": None}
+
+
+async def second_model():
+    """A different model on Nosana to give a second opinion, or None if the key only offers one."""
+    if os.getenv("NOSANA_MODEL_2"):
+        return os.environ["NOSANA_MODEL_2"]
+    if catalog["ids"] is None:
+        try:
+            async with httpx.AsyncClient(timeout=8) as client:
+                r = await client.get(NOSANA_URL + "/models", headers={"Authorization": f"Bearer {os.getenv('NOSANA_API_KEY', '').strip()}"})
+            catalog["ids"] = [m["id"] for m in r.json()["data"]]
+        except Exception:
+            return None
+    skip = re.compile(r"embed|rerank|whisper|flux|image|ocr|tts|audio|guard|diffusion|vl", re.I)
+    others = [i for i in catalog["ids"] if i != NOSANA_MODEL and not skip.search(i)]
+    for family in ("gpt-oss", "gemma", "deepseek", "glm", "mistral", "llama", "qwen"):
+        for i in others:
+            if family in i.lower():
+                return i
+    return None
+
+
+def nice_name(model):
+    short = model.split("/")[-1].replace(":", " ")
+    return re.sub(r"^qwen", "Qwen", re.sub(r"(\d+)b\b", r"\1B", short))
+
+
+async def second_readings(rule):
+    """Ask the second model. If it is missing or fails, ask the first one again. Returns (who, readings)."""
+    model = await second_model()
+    if model:
+        try:
+            return nice_name(model) + " on Nosana", await find_readings(lambda p: nosana(p, model), rule, 1)
+        except ServiceError:
+            pass
+    return nice_name(NOSANA_MODEL) + " on Nosana", await find_readings(nosana, rule, 1)
 
 
 def qwen_on():
