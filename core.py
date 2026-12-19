@@ -110,6 +110,12 @@ def sample_orders(versions, orders, rule):
     return sorted(picks | set(start) | {part[len(part) * k // 5] for part in (plain, group) if part for k in range(1, 5)})
 
 
+def rounds_time(meaning, rule):
+    """True if the reading charges part of an hour as a full one, and the rule doesn't say whether to."""
+    words = r"\b(?:part|partial|portion|fraction|round(?:ed|s|ing)?|started|pro[- ]?rata|proportional(?:ly)?)\b"
+    return find_unit(rule) == "hour" and bool(re.search(words, meaning, re.I)) and not re.search(words, rule, re.I)
+
+
 def breaks_limit(meaning, rule):
     """True if the rule says "over $50" but the reading counts exactly $50 as well."""
     return any(re.search(rf"\$\s?{re.escape(n)}(?![\d.]*\d) or (?:more|above|over)\b|\bat least \$\s?{re.escape(n)}(?![\d.]*\d)", meaning, re.I)

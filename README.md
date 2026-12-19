@@ -9,7 +9,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 | Criterion | Answer | Where to check |
 |---|---|---|
 | **Completeness** | Works from start to finish: rule in, then questions, fixed code, a tested clearer rule and a test file out | The live site. Pick a rule and answer, or type your own |
-| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L150), [`clearer`](app.py#L127) |
+| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L156), [`clearer`](app.py#L127) |
 | **Real-life problem** | AI writes code from one-line rules and fills the gaps itself. In our shop example, its code charged a member $50.90 when the order could also be read as $45.90 | [`demos.json`](demos.json): five everyday rules. After the rewrite, new AI code got every price right 15 times out of 15 (`clearer` in each entry) |
 | **Sponsor products** | Daytona, Nosana and Alook are all in use | The next table |
 
@@ -17,7 +17,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 
 | Sponsor | What it does here | Code | Status |
 |---|---|---|---|
-| **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L270), [`run_original`](services.py#L247), [`run_all`](services.py#L300) | Live |
+| **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L276), [`run_original`](services.py#L253), [`run_all`](services.py#L306) | Live |
 | **Nosana** | Hosts Qwen3.8-27B, which writes the code, finds other readings, reviews them against real prices and rewrites the rule | [`nosana`](services.py#L126), [`find_readings`](services.py#L192), [`review`](services.py#L206), [`rewrite`](services.py#L182) | Live |
 | **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees | [`agent.md`](agent.md), [`/api/agent`](app.py#L165) | Used in a real room. The conversation is on the live site |
 | **Qwen Cloud** | Can write the code and find readings instead of Nosana | [`qwen`](services.py#L121) | Written, but off: we couldn't get a key during the event. Our Qwen model runs on Nosana |

@@ -64,7 +64,7 @@ Find readings to throw out. Only use these reasons:
 1. The prices don't match what the sentence says.
 2. The reading contradicts the plain words of the rule. For example, "over $50" never includes exactly $50.
 3. No sensible shop owner would mean it.
-Keep readings that only differ in which step happens first, or in whether a discount also covers a fee, unless the rule settles it. If you are unsure, keep the reading.
+Keep readings that only differ in which step happens first, in whether a discount also covers a fee, in whether part of an hour counts as a full hour, or in how often an offer repeats, unless the rule settles it. "Not standard" or "not usual" is never a reason. If you are unsure, keep the reading.
 
 Return only JSON. Use [] if every reading is fine:
 [{{"id": "A", "reason": "under 12 words"}}]"""
@@ -211,12 +211,18 @@ async def review(rule, versions, orders, picks):
     for v in versions:
         versions_prices = v["results"]
         blocks.append(f"{v['id']}. {v['meaning']}\n   " + "; ".join(say(i) for i in picks))
-    try:
-        found = json.loads(core.json_list(await nosana(REVIEW.format(rule=rule, readings="\n".join(blocks)))), strict=False)
-        ids = {v["id"] for v in versions}
-        return {d["id"]: str(d.get("reason", ""))[:120] for d in found if isinstance(d, dict) and d.get("id") in ids}
-    except (ServiceError, ValueError):
-        return {}
+    ids = {v["id"] for v in versions if not core.rounds_time(v["meaning"], rule)}
+
+    async def vote():
+        try:
+            found = json.loads(core.json_list(await nosana(REVIEW.format(rule=rule, readings="\n".join(blocks)))), strict=False)
+            return {d["id"]: str(d.get("reason", ""))[:120] for d in found if isinstance(d, dict) and d.get("id") in ids}
+        except (ServiceError, ValueError):
+            return {}
+
+    # Losing a fair reading is worse than asking one extra question, so both reviews must agree.
+    one, two = await asyncio.gather(vote(), vote())
+    return {i: reason for i, reason in one.items() if i in two}
 
 
 # ---- Daytona: every version runs in its own offline sandbox ----
