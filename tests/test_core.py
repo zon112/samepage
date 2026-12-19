@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import core
 
-DEMOS = json.loads((Path(__file__).parent / "demos.json").read_text(encoding="utf-8"))
+DEMOS = json.loads((Path(__file__).parent.parent / "demos.json").read_text(encoding="utf-8"))
 
 
 def test_saved_code_gives_the_saved_prices():
@@ -35,3 +35,16 @@ def test_code_without_a_price_function_is_refused():
 def test_a_reading_cannot_include_the_limit_when_the_rule_says_over():
     assert core.breaks_limit("The discount starts at $50 or more", "Orders over $50 ship free")
     assert not core.breaks_limit("The discount starts at $50 or more", "Orders of $50 or more ship free")
+
+
+def test_ai_code_that_forgets_to_import_math_still_runs():
+    code = core.parse_function("```python\ndef price(amount, member):\n    return math.ceil(amount)\n```")
+    space = {}
+    exec(code, space)
+    assert space["price"](1.5, False) == 2
+
+
+def test_the_rule_decides_what_is_counted():
+    assert core.find_unit("Coffee $4, buy 2 get 1 free") == "coffee"
+    assert core.find_unit("Parking is $3 per hour") == "hour"
+    assert core.find_unit("Orders over $50 ship free") == "dollar"

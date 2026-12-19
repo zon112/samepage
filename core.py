@@ -19,7 +19,7 @@ def find_unit(rule):
     time = re.search(r"\b(?:per|first|each|every|an|extra|additional) (hour|day|night)s?\b|\b(hour)ly\b|/ ?(hour|day|night)\b|\$\d+ for \d+ (hour|day|night)s\b", rule, re.I)
     if time:
         return next(t for t in time.groups() if t).lower()
-    thing = re.search(rf"\b(?:buy (?:\d+|one|two|three)|per) {NOUN}\b|\b{NOUN} (?:are|is|cost|costs) \$[\d.]+", rule, re.I)
+    thing = re.search(rf"\b(?:buy (?:\d+|one|two|three)|per) {NOUN}\b|\b{NOUN} (?:(?:are|is|cost|costs) )?\$[\d.]+", rule, re.I)
     if thing:
         return next(t for t in thing.groups() if t).lower()
     return "dollar"
@@ -135,16 +135,22 @@ def breaks_limit(meaning, rule):
                if not re.search(rf"(?:\$\s?{re.escape(n)} or more|(?:at least|spend|from|to) \$\s?{re.escape(n)})\b", rule, re.I))
 
 
+def add_math(code):
+    """AI code often uses math.ceil without importing it."""
+    code = str(code)
+    return "import math\n\n" + code if re.search(r"\bmath\.", code) and not re.search(r"^\s*(?:import|from) math\b", code, re.M) else code
+
+
 def parse_readings(text):
     """Pull the JSON list out of a model reply."""
     data = json.loads(json_list(text), strict=False)
-    return [d for d in data if isinstance(d, dict) and d.get("code") and d.get("meaning")]
+    return [{**d, "code": add_math(d["code"])} for d in data if isinstance(d, dict) and d.get("code") and d.get("meaning")]
 
 
 def parse_function(text):
     text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
     block = re.search(r"```(?:python)?\s*\n(.*?)```", text, flags=re.S)
-    return (block.group(1) if block else text).strip()
+    return add_math((block.group(1) if block else text).strip())
 
 
 def drop_repeats(versions):
