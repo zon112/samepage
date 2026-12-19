@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/zon112/samepage/actions/workflows/tests.yml/badge.svg)](https://github.com/zon112/samepage/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-**SamePage finds where you, your teammates and your code read the same pricing rule differently, before a customer is charged the wrong amount.**
+**SamePage finds where you, your teammates and your code read the same rule differently. It starts with pricing rules, before a customer is charged the wrong amount.**
 
 Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one person for Daytona HackSprint Singapore, 19 December 2026. Open source under the [MIT License](LICENSE).
 
@@ -38,6 +38,11 @@ This has never run against the real service. Until we have a key, https://samepa
 "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."
 
 A member orders $51 of items. They pay $45.90 if the $50 limit is checked before the discount, and $50.90 if it's checked after. The AI picked $50.90 and never mentioned there was a choice.
+
+## The bigger idea
+Any rule written in plain words can be coded wrongly: refunds, leave days, late fees, who gets access. AI now writes that code and fills in the gaps without saying so.
+
+The method doesn't depend on prices: run every reading on the same cases, ask people only where the answers differ, then prove the new wording works. Pricing is the first use, and the only one that works today. A new kind of rule would need its own test cases (`build_orders` in `core.py`) and its own question wording.
 
 ## How it works
 1. **Read:** you type a rule. The AI writes code for it, or you paste yours, and finds up to six other ways to read the same words.
