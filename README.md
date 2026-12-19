@@ -14,6 +14,9 @@ Built for Daytona HackSprint Singapore, 19 December 2026.
 
 Nothing is stored. Teammate links and rule cards carry their data inside the link.
 
+## In a team chat
+An agent in an Alook room can read `/agent.md`, send a rule to `/api/agent` and ask everyone in the room what the customer should pay. We tested this with a Claude Code agent in Alook.
+
 ## Files
 | File | Job |
 |---|---|

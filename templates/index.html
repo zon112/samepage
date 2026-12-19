@@ -73,6 +73,7 @@ textarea,input{width:100%;font:inherit;color:inherit;background:#fff;border:2px 
 .spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--navy);animation:s 1s linear infinite;flex:none}@keyframes s{to{transform:rotate(1turn)}}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:24px}.steps p{margin-top:8px}
 .steps .n{font:800 46px/1 var(--head);color:#8ba3bd;display:block;margin-bottom:10px}
+.chat{margin:16px 0 22px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 24px;max-width:760px}.chat p{margin:8px 0}.chat ol{margin:8px 0 0;padding-left:24px}.chat li{margin-bottom:6px}
 .sheet{border:1px solid var(--line);border-radius:12px;overflow:hidden}.sheet .scroll{margin:0}.sheet tr:last-child td{border-bottom:0}
 footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 [hidden]{display:none!important}
@@ -144,7 +145,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><td><strong>The problem</strong></td><td>AI writes code from one-line rules and fills in the gaps itself. Quick checks pass, and then some customers are charged the wrong amount.</td></tr>
 <tr><td><strong>Who it's for</strong></td><td>Anyone turning a pricing rule into code: shop owners, small teams and developers working alone with an AI.</td></tr>
 <tr><td><strong>What's different</strong></td><td>An AI can tell you a rule is vague. It can't tell you that Sam reads it differently from you. SamePage asks each person separately, and the code has to answer the same questions.</td></tr>
-<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a rule card your team can open from a link, and a test file. No account needed.</td></tr>
+<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a rule card your team can open from a link, and a test file. Do it on this page or through an agent in your Alook room. No account needed here.</td></tr>
 </table></div></div>
 </section>
 
@@ -155,9 +156,15 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><td><strong>Daytona</strong></td><td>Runs each version in its own offline sandbox, then deletes it</td><td>Code we've never seen would run on our server</td></tr>
 <tr><td><strong>Nosana</strong></td><td>{% if qwen_on %}Hosts a second AI that reads the rule without seeing Qwen's answer{% else %}Hosts {{ nosana.replace(' on Nosana','') }}, the AI that writes the code, finds the other readings and reviews the prices{% endif %}</td><td>There would be nothing to compare</td></tr>
 {% if qwen_on %}<tr><td><strong>Qwen Cloud</strong></td><td>Writes the code from your rule and finds the first readings</td><td>There would be no code to check</td></tr>{% endif %}
+<tr><td><strong>Alook</strong></td><td>Puts an AI agent in a chat room with your team. The agent runs SamePage and asks everyone in the room</td><td>Teammates would have to open a link to answer</td></tr>
 </table></div></div>
-<h3 style="margin:34px 0 8px">Bring it into your Alook room</h3>
-<p>Alook puts your own AI agent in a room with your team. Send it this message. Our <a href="/agent.md">guide for agents</a> tells it how to run the check and ask everyone in the room.</p>
+<h3 style="margin:38px 0 8px">Use it without leaving the team chat</h3>
+<p>We shared the online shop rule in an Alook room. Our agent there, Gwyn, read SamePage's <a href="/agent.md">guide for agents</a>, ran the check and posted this:</p>
+<figure class="chat"><figcaption><strong>Gwyn</strong> <span class="note">3:30 PM, 19 December 2026</span></figcaption>
+<p>I checked the rule with SamePage (200 test orders; 55 got different prices across readings). The rule can mean different things. Please reply with your answers:</p>
+<ol><li>A member orders $51 of items. What should they pay? $45.90 or $50.90, or something else?</li>
+<li>A member orders $50 of items. What should they pay? $49.50 or $50.00, or something else?</li></ol></figure>
+<p>To try it, send this to your own agent in Alook:</p>
 <pre id="alookMsg">Read {{ site }}/agent.md and follow it for this rule: "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."</pre>
 <button type="button" class="alt" id="alookCopy">Copy the message</button>
 <h3 style="margin:34px 0 8px">What it can't do yet</h3>
