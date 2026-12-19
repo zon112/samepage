@@ -110,10 +110,22 @@ def sample_orders(versions, orders, rule):
     return sorted(picks | set(start) | {part[len(part) * k // 5] for part in (plain, group) if part for k in range(1, 5)})
 
 
+ROUNDING = r"\b(?:part|partial|portion|fraction|round(?:ed|s|ing)?|started|pro[- ]?rata|proportional(?:ly)?)\b"
+
+
+def hint(rule):
+    """What to look hardest at for this kind of rule, or None for the usual points."""
+    unit = find_unit(rule)
+    if unit == "hour" and not re.search(ROUNDING, rule, re.I):
+        return "whether any started hour is charged as a full hour or only for the part used (one version must do each), and whether a cap or free time applies before or after a discount"
+    if unit not in ("hour", "day", "night", "dollar"):
+        return "whether an amount off comes off once or off every item, whether an offer repeats, and whether a percentage discount is taken before or after it"
+    return None
+
+
 def rounds_time(meaning, rule):
     """True if the reading charges part of an hour as a full one, and the rule doesn't say whether to."""
-    words = r"\b(?:part|partial|portion|fraction|round(?:ed|s|ing)?|started|pro[- ]?rata|proportional(?:ly)?)\b"
-    return find_unit(rule) == "hour" and bool(re.search(words, meaning, re.I)) and not re.search(words, rule, re.I)
+    return find_unit(rule) == "hour" and bool(re.search(ROUNDING, meaning, re.I)) and not re.search(ROUNDING, rule, re.I)
 
 
 def breaks_limit(meaning, rule):

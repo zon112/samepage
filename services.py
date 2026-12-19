@@ -64,7 +64,7 @@ Find readings to throw out. Only use these reasons:
 1. The prices don't match what the sentence says.
 2. The reading contradicts the plain words of the rule. For example, "over $50" never includes exactly $50.
 3. No sensible shop owner would mean it.
-Keep readings that only differ in which step happens first, in whether a discount also covers a fee, in whether part of an hour counts as a full hour, or in how often an offer repeats, unless the rule settles it. "Not standard" or "not usual" is never a reason. If you are unsure, keep the reading.
+Keep readings that only differ in which step happens first, in whether a discount also covers a fee, in whether part of an hour counts as a full hour, in whether an amount off comes off once or off every item, or in how often an offer repeats, unless the rule settles it. "Not standard" or "not usual" is never a reason. If you are unsure, keep the reading.
 
 Return only JSON. Use [] if every reading is fine:
 [{{"id": "A", "reason": "under 12 words"}}]"""
@@ -193,7 +193,7 @@ async def find_readings(ask, rule, focus):
     """Up to three readings from one model. Anything that misquotes the rule or isn't valid code is dropped."""
     for _ in range(2):
         try:
-            found = core.parse_readings(await ask(fill(READ, rule, FOCUS[focus])))
+            found = core.parse_readings(await ask(fill(READ, rule, core.hint(rule) or FOCUS[focus])))
         except ValueError:
             continue
         good = [f for f in found if core.check_code(str(f["code"])) is None

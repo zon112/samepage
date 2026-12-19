@@ -106,7 +106,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <div class="picker" id="picker">
 {% for d in demos %}<button type="button" data-demo="{{ loop.index0 }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><b>{{ d.title }}</b>{{ d.rule }}</button>
 {% endfor %}<button type="button" data-live="First hour of parking is free, then $3 per hour. Residents pay half price." aria-pressed="false"><b>Parking</b>First hour of parking is free, then $3 per hour. Residents pay half price. <span class="live">Runs live</span></button>
-<button type="button" data-live="Tickets are $12 each. Buy 2 tickets, get 1 free. Students get 10% off." aria-pressed="false"><b>Cinema</b>Tickets are $12 each. Buy 2 tickets, get 1 free. Students get 10% off. <span class="live">Runs live</span></button>
+<button type="button" data-live="Shirts are $20 each. Buy 3 or more and get $5 off. Members get 10% off." aria-pressed="false"><b>Shirt stall</b>Shirts are $20 each. Buy 3 or more and get $5 off. Members get 10% off. <span class="live">Runs live</span></button>
 <button type="button" id="own" aria-pressed="false"><b>Your own rule</b>Type a pricing rule, with your code if you have it. <span class="live">Runs live</span></button>
 </div>
 <div class="panel" id="panel">

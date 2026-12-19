@@ -9,7 +9,7 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 | Criterion | Answer | Where to check |
 |---|---|---|
 | **Completeness** | Works from start to finish: rule in, then questions, fixed code, a tested clearer rule and a test file out | The live site. Pick a rule and answer, or type your own |
-| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L156), [`clearer`](app.py#L127) |
+| **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L168), [`clearer`](app.py#L127) |
 | **Real-life problem** | AI writes code from one-line rules and fills the gaps itself. In our shop example, its code charged a member $50.90 when the order could also be read as $45.90 | [`demos.json`](demos.json): five everyday rules. After the rewrite, new AI code got every price right 15 times out of 15 (`clearer` in each entry) |
 | **Sponsor products** | Daytona, Nosana and Alook are all in use | The next table |
 
