@@ -1,0 +1,90 @@
+import asyncio, json, time
+from collections import deque
+from pathlib import Path
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+from pydantic import BaseModel
+import core, os, services
+
+HERE = Path(__file__).parent
+app = FastAPI(title="SamePage")
+env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select_autoescape())
+env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
+EXAMPLE = json.loads((HERE / "example.json").read_text(encoding="utf-8"))
+recent = deque()
+
+
+def too_busy(limit=12, window=600):
+    """Protects the API credits. Counted per server instance."""
+    now = time.time()
+    while recent and now - recent[0] > window:
+        recent.popleft()
+    if len(recent) >= limit:
+        return True
+    recent.append(now)
+    return False
+
+
+class RunRequest(BaseModel):
+    rule: str
+    code: str = ""
+
+
+@app.get("/", response_class=HTMLResponse)
+def home():
+    data = json.dumps(EXAMPLE).replace("<", "\\u003c")
+    return env.get_template("index.html").render(ex=EXAMPLE, data=data, qwen_on=services.qwen_on())
+
+
+@app.get("/api/health")
+def health():
+    keys = ("DAYTONA_API_KEY", "QWEN_API_KEY", "NOSANA_API_KEY")
+    return {k: bool(os.getenv(k, "").strip()) for k in keys}
+
+
+@app.post("/api/run")
+async def run(req: RunRequest):
+    rule, pasted = " ".join(req.rule.split()), req.code.strip()
+    fail = lambda msg, status=400, **more: JSONResponse({"error": msg, **more}, status_code=status)
+    if not 15 <= len(rule) <= 400:
+        return fail("Write the rule in one to three sentences (15 to 400 characters).")
+    if "$" not in rule:
+        return fail("SamePage checks pricing rules for now, so include at least one dollar amount.")
+    if pasted and (problem := core.check_code(pasted)):
+        return fail(problem)
+    if too_busy():
+        return fail("A lot of people are testing rules right now. Try again in a few minutes, or use the example.", 429)
+
+    async def own_code():
+        return pasted or await services.write_code(rule)
+
+    first, first_name = (services.qwen, "Qwen Cloud") if services.qwen_on() else (services.nosana, "Nosana")
+    code, q, n = await asyncio.gather(own_code(), services.find_readings(first, rule),
+                                      services.find_readings(services.nosana, rule), return_exceptions=True)
+    problems = []
+    if isinstance(code, Exception):
+        return fail("The AI that writes your code didn't respond. Try again, or use the example.", 502, detail=[str(code)[:300]])
+    versions = [{"id": "code", "label": "Your code", "by": "you" if pasted else first_name,
+                 "meaning": "The code being checked", "quote": "", "code": code}]
+    for name, found in ((first_name, q), ("Nosana", n)):
+        if isinstance(found, Exception):
+            problems.append(f"{name}: {str(found)[:200]}")
+            continue
+        for f in found:
+            letter = "ABCD"[len(versions) - 1]
+            versions.append({"id": letter, "label": f"Reading {letter}", "by": name, "meaning": str(f["meaning"])[:240],
+                             "quote": str(f["quote"])[:160], "code": str(f["code"])})
+    if len(versions) == 1:
+        return fail("Neither AI returned a usable reading. Try again, or use the example.", 502, detail=problems)
+    orders = core.build_orders(rule)
+    try:
+        ran, more = await services.run_all(versions, orders)
+    except Exception as e:
+        return fail("The sandboxes didn't start. Try again, or use the example.", 502,
+                    detail=[f"{type(e).__name__}: {str(e)[:200]}"])
+    problems += more
+    if not any(v["id"] == "code" for v in ran) or len(ran) < 2:
+        return fail("The code couldn't be run in the sandboxes. Try again, or use the example.", 502, detail=problems)
+    return {**core.make_report(rule, orders, ran), "problems": problems, "source": "live",
+            "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}

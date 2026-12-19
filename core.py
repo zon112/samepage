@@ -1,0 +1,122 @@
+"""SamePage core: pure functions, no network. Every version of a rule defines price(total, member)."""
+import ast, json, re
+from collections import Counter
+
+MAX_QUESTIONS = 4
+
+
+def build_orders(rule):
+    """200 test orders: 100 order totals, each as member and non-member, dense around the $ amounts in the rule."""
+    nums = [int(float(n.replace(",", ""))) for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", rule)]
+    nums = [n for n in nums if 0 < n <= 100000]
+    top = max(nums, default=50)
+    high = max(100, top * 2)
+    totals = set()
+    for n in nums:
+        totals |= {v for v in (n - 1, n, n + 1) if v >= 1}
+        totals |= {max(1, round(n * f)) for f in (1.02, 1.05, 1.08, 1.11, 1.18, 1.25)}
+    totals = set(sorted(totals)[:60])
+    i = 0
+    grid = [1 + round(k * (high - 1) / 399) for k in range(400)]
+    order = [k for step in (8, 4, 2, 1) for k in range(0, 400, step)]
+    while len(totals) < 100 and i < len(order):
+        totals.add(max(1, grid[order[i]]))
+        i += 1
+    return [[t, m] for t in sorted(totals) for m in (False, True)]
+
+
+def check_code(source):
+    """Returns an error message, or None if the source defines price(total, member)."""
+    if len(source) > 4000:
+        return "The code is too long. Keep it under 4,000 characters."
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return "That isn't valid Python."
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "price" and len(node.args.args) == 2:
+            return None
+    return "The code needs a function called price(total, member)."
+
+
+def build_script(source, orders, marker):
+    return source + f"""
+
+import json as _json, math as _math
+_out = []
+for _t, _m in _json.loads({json.dumps(json.dumps(orders))}):
+    try:
+        _v = float(price(_t, _m))
+        _out.append(round(_v + 1e-9, 2) if _math.isfinite(_v) else "error")
+    except Exception:
+        _out.append("error")
+print({marker!r} + _json.dumps(_out))
+"""
+
+
+def parse_output(text, marker, count):
+    for line in reversed((text or "").splitlines()):
+        if line.startswith(marker):
+            out = json.loads(line[len(marker):])
+            if len(out) == count:
+                return out
+    raise ValueError("the version did not finish")
+
+
+def quote_in_rule(quote, rule):
+    norm = lambda s: re.sub(r"\s+", " ", re.sub(r"[\"'“”‘’]", "", s)).strip(" .,").lower()
+    return bool(norm(quote)) and norm(quote) in norm(rule)
+
+
+def parse_readings(text):
+    """Pull the JSON list out of a model reply."""
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end <= start:
+        raise ValueError("no JSON list in the reply")
+    data = json.loads(text[start:end + 1], strict=False)
+    return [d for d in data if isinstance(d, dict) and d.get("code") and d.get("meaning")]
+
+
+def parse_function(text):
+    text = re.sub(r"<think>.*?</think>", "", text or "", flags=re.S)
+    block = re.search(r"```(?:python)?\s*\n(.*?)```", text, flags=re.S)
+    return (block.group(1) if block else text).strip()
+
+
+def differing(results):
+    rows = list(results.values())
+    return [i for i in range(len(rows[0])) if len({str(r[i]) for r in rows}) > 1] if rows else []
+
+
+def pick_questions(results, orders, rule=""):
+    """A small set of orders whose answers tell every distinct version apart (greedy)."""
+    nums = [float(n.replace(",", "")) for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", rule)]
+    edge = max(nums, default=50)
+    names, pool, chosen = list(results), differing(results), []
+    key = lambda n, qs: tuple(str(results[n][q]) for q in qs)
+    while len(chosen) < MAX_QUESTIONS:
+        now = len({key(n, chosen) for n in names})
+        left = [i for i in pool if i not in chosen]
+        if not left:
+            break
+        def score(i):
+            c = Counter(key(n, chosen + [i]) for n in names)
+            return (-len(c), max(c.values()), abs(orders[i][0] - edge))
+        best = min(left, key=score)
+        if len({key(n, chosen + [best]) for n in names}) == now:
+            break
+        chosen.append(best)
+    return chosen
+
+
+def make_report(rule, orders, versions):
+    """versions: [{id, label, by, meaning, quote, code, results, sandbox, ms}]"""
+    results = {v["id"]: v["results"] for v in versions}
+    questions = []
+    for q in pick_questions(results, orders, rule):
+        seen = {str(r[q]): r[q] for r in results.values() if r[q] != "error"}
+        questions.append({"index": q, "total": orders[q][0], "member": orders[q][1],
+                          "options": sorted(seen.values())})
+    return {"rule": rule, "orders": orders, "versions": versions, "questions": questions,
+            "differ": len(differing(results))}

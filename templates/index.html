@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SamePage: find where your team and your code read a rule differently</title>
+<meta name="description" content="Type a pricing rule. SamePage finds the orders where it can mean different things, asks each person what the customer should pay, and checks your code against the answers.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231d3557'/%3E%3Cpath d='M8 11h16M8 16h16M8 21h9' stroke='white' stroke-width='2.5'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#e9eef3;--paper:#fff;--ink:#16202c;--soft:#52606f;--line:#c9d3dd;--navy:#1d3557;--red:#b3261e;--redbg:#fdecea;--green:#1b6b43;--greenbg:#e6f4ec;--mono:ui-monospace,"SF Mono",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:0 20px 72px}
+header.top{max-width:960px;margin:0 auto;padding:20px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.brand{font-weight:800;font-size:19px;letter-spacing:-.02em;color:var(--navy)}
+a{color:var(--navy)}
+h1{font-size:clamp(32px,5.4vw,52px);line-height:1.06;letter-spacing:-.035em;margin:28px 0 14px;text-wrap:balance}
+h2{font-size:27px;letter-spacing:-.02em;line-height:1.2;margin:64px 0 10px}
+h3{font-size:18px;margin:24px 0 6px}
+p{max-width:66ch;margin:0 0 14px}
+.lead{font-size:19px;color:var(--soft)}
+.rule{font-size:20px;font-weight:600;background:var(--paper);border-radius:8px;padding:14px 18px;margin:22px 0}
+.receipts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:22px 0 12px;align-items:start}
+.receipt{background:var(--paper);padding:20px 18px 26px;font-family:var(--mono);font-size:14.5px;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),95% 100%,90% calc(100% - 8px),85% 100%,80% calc(100% - 8px),75% 100%,70% calc(100% - 8px),65% 100%,60% calc(100% - 8px),55% 100%,50% calc(100% - 8px),45% 100%,40% calc(100% - 8px),35% 100%,30% calc(100% - 8px),25% 100%,20% calc(100% - 8px),15% 100%,10% calc(100% - 8px),5% 100%,0 calc(100% - 8px))}
+.receipt b.who{display:block;font:700 17px/1.3 system-ui,sans-serif;margin-bottom:10px}
+.receipt div{display:flex;justify-content:space-between;gap:8px}
+.receipt .tot{border-top:1px dashed var(--soft);margin-top:8px;padding-top:8px;font-size:21px;font-weight:700}
+.receipt.off .tot{color:var(--red)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:24px;margin:18px 0}
+label{font-weight:650;display:block;margin-bottom:6px}
+textarea,input[type=text]{width:100%;font:inherit;color:inherit;background:#fff;border:1px solid #8795a3;border-radius:6px;padding:11px 12px}
+textarea.code{font:14px/1.5 var(--mono)}
+button{font:inherit;font-weight:650;border-radius:6px;border:1px solid var(--navy);background:var(--navy);color:#fff;padding:11px 18px;cursor:pointer;min-height:46px}
+button.alt{background:#fff;color:var(--navy)}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #c77d1a;outline-offset:2px}
+h3:focus{outline:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.presets button{padding:7px 12px;min-height:40px;font-size:15px;font-weight:500}
+.opts{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.opts label{margin:0;font:600 17px var(--mono);border:1px solid #8795a3;border-radius:6px;padding:11px 16px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.opts label:has(:checked){border-color:var(--navy);box-shadow:inset 0 0 0 1px var(--navy);background:#eef3f9}
+.q{border:0;border-top:1px solid var(--line);margin:0;padding:16px 0}
+.q:first-child{border-top:0}
+.q p{font-weight:650;margin:0}
+.scroll{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;background:var(--paper);font-size:16px}
+th,td{text-align:left;padding:11px 13px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14.5px;color:var(--soft);font-weight:650}
+td.num{font-family:var(--mono);white-space:nowrap}
+td.bad{color:var(--red);background:var(--redbg);font-weight:700}
+td.ok{color:var(--green)}
+.msg{padding:13px 16px;border-radius:6px;margin:14px 0}
+.msg.err{background:var(--redbg);color:#7d1a14}.msg.good{background:var(--greenbg);color:#124a2e}
+pre{background:#16202c;color:#eaf0f6;padding:16px;border-radius:6px;overflow-x:auto;font:14px/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0}
+details{margin:12px 0}summary{cursor:pointer;font-weight:650;min-height:32px}
+.note{font-size:15.5px;color:var(--soft)}
+[hidden]{display:none!important}
+@media(max-width:700px){.receipts{grid-template-columns:1fr;gap:12px}.card{padding:18px}h2{margin-top:48px}}
+</style>
+</head>
+<body>
+<header class="top"><span class="brand">SamePage</span><a href="#try">Try it</a></header>
+<main>
+
+<h1>Same rule. Different prices.</h1>
+<p class="lead">You, your teammate and your code can all read one sentence differently. SamePage shows you exactly where, before a customer is charged the wrong amount.</p>
+
+<p class="rule">“{{ ex.rule }}”</p>
+<p>A member orders <strong>$51</strong> of items. What should they pay?</p>
+<div class="receipts">
+  <div class="receipt"><b class="who">You</b><div><span>Items</span><span>$51.00</span></div><div><span>Member 10%</span><span>-$5.10</span></div><div><span>Shipping</span><span>free</span></div><div class="tot"><span>Total</span><span>$45.90</span></div></div>
+  <div class="receipt off"><b class="who">Sam, your teammate</b><div><span>Items</span><span>$51.00</span></div><div><span>Member 10%</span><span>-$5.10</span></div><div><span>Shipping</span><span>$5.00</span></div><div class="tot"><span>Total</span><span>$50.90</span></div></div>
+  <div class="receipt off"><b class="who">Your code</b><div><span>Items</span><span>$51.00</span></div><div><span>Member 10%</span><span>-$5.10</span></div><div><span>Shipping</span><span>$5.00</span></div><div class="tot"><span>Total</span><span>$50.90</span></div></div>
+</div>
+<p>You checked the $50 limit before the discount. Sam and the code checked it after. The sentence never says which, so nobody noticed.</p>
+<div class="row"><button id="goExample">Answer this example yourself</button><button class="alt" id="goOwn">Check your own rule</button></div>
+
+<section id="try">
+<h2>Try it</h2>
+<div class="card" id="setup">
+  <label for="rule">Your pricing rule</label>
+  <textarea id="rule" rows="3" maxlength="400">{{ ex.rule }}</textarea>
+  <div class="presets" aria-label="Sample rules">
+    <button class="alt" data-rule="Spend $100 and get $20 off. Members get 10% off.">$20 off $100</button>
+    <button class="alt" data-rule="Delivery is $8. Orders of $60 or more get free delivery. Members pay half price for delivery and get 5% off.">Delivery fees</button>
+    <button class="alt" data-rule="A $3 small order fee applies under $30. Members get 15% off their order.">Small order fee</button>
+  </div>
+  <details><summary>Paste the code your AI wrote (optional)</summary>
+    <p class="note">One Python function called <code>price(total, member)</code> that returns what the customer pays. Leave this empty and an AI will write it, as a coding assistant would.</p>
+    <textarea id="code" class="code" rows="6" maxlength="4000" aria-label="Your code" placeholder="def price(total, member):"></textarea>
+  </details>
+  <div class="row"><button id="run">Find the differences</button><span id="status" role="status" class="note"></span></div>
+  <div id="error" class="msg err" role="alert" hidden></div>
+</div>
+
+<div class="card" id="ask" hidden>
+  <h3 id="askTitle" tabindex="-1" style="margin-top:0"></h3>
+  <p id="askIntro"></p>
+  <form id="questions"></form>
+</div>
+
+<div class="card" id="reveal" hidden>
+  <h3 id="revealTitle" tabindex="-1" style="margin-top:0"></h3>
+  <p id="revealText"></p>
+  <div class="scroll"><table id="compare"></table></div>
+  <div id="fix"></div>
+  <h3>Ask a teammate</h3>
+  <p>They answer without seeing anyone else's answers.</p>
+  <div class="row">
+    <input type="text" id="mate" maxlength="24" placeholder="Their name" aria-label="Teammate's name" style="max-width:220px">
+    <button class="alt" id="here">Answer on this device</button>
+    <button class="alt" id="link">Copy a link to send</button>
+  </div>
+  <p id="linkMsg" class="note" role="status" style="margin-top:10px"></p>
+  <div class="row"><input type="text" id="reply" placeholder="Paste the reply code they send back" aria-label="Reply code" style="max-width:340px"><button class="alt" id="addReply">Add their answers</button></div>
+</div>
+</section>
+
+<section>
+<h2>The finished example</h2>
+<p>{% if ex.source == "live" %}This is a saved run from {{ ex.ranAt }}. The code and readings came from the AI models, and every version ran in its own Daytona sandbox.{% else %}We wrote the five versions in this example by hand, so you can see the result without waiting. Your own rules run live.{% endif %} “You” and “Sam” are a sample team.</p>
+<p>SamePage tried {{ ex.versions|length }} versions of the rule on {{ ex.orders|length }} orders. They gave different prices on <strong>{{ ex.differ }}</strong>. These {{ ex.questions|length }} orders are enough to tell the versions apart:</p>
+<div class="scroll"><table>
+<tr><th>Order</th>{% for p in ex.people %}<th>{{ p.name }}</th>{% endfor %}<th>Your code</th></tr>
+{% for q in ex.questions %}{% set i = loop.index0 %}{% set base = ex.people[0].answers[i] %}{% set c = ex.versions[0].results[q.index] %}
+<tr><td>${{ q.total }}, {{ "member" if q.member else "not a member" }}</td>{% for p in ex.people %}<td class="num {{ 'bad' if p.answers[i] != base else '' }}">{{ p.answers[i]|money }}</td>{% endfor %}<td class="num {{ 'bad' if c != base else 'ok' }}">{{ c|money }}</td></tr>{% endfor %}
+</table></div>
+<p>You own the rule, so your answers decide. The code charges the wrong amount on <strong>{{ ex.wrong|length }} of {{ ex.orders|length }}</strong> test orders{% if ex.source != "live" %}: members ordering $51 to $55 each pay $5 too much{% endif %}. The version that matches your answers gets all {{ ex.orders|length }} right.</p>
+<h3>What each version assumed</h3>
+<div class="scroll"><table><tr><th>Version</th><th>How it read the rule</th><th>Written by</th></tr>
+{% for v in ex.versions %}<tr><td>{{ v.label }}{% if v.id == ex.match %} (matches you){% endif %}</td><td>{{ v.meaning }}{% if v.quote %}<br><span class="note">Based on “{{ v.quote }}”</span>{% endif %}</td><td>{{ v.by }}</td></tr>{% endfor %}</table></div>
+</section>
+
+<section>
+<h2>How it works</h2>
+<p>An AI can tell you a sentence is vague. It can't tell you that Sam understood it differently, so SamePage asks everyone separately and then checks the code that was really written.</p>
+<div class="scroll"><table>
+<tr><th>Service</th><th>What it does here</th><th>Without it</th></tr>
+{% if qwen_on %}<tr><td><strong>Qwen Cloud</strong></td><td>Writes the code from your rule, then finds two ways the rule could be read</td><td>No code to check</td></tr>{% endif %}
+<tr><td><strong>Nosana</strong></td><td>{% if qwen_on %}Runs a separate open model that looks for two more readings without seeing Qwen's{% else %}Runs the open model that writes the code and, in separate requests, finds other ways the rule could be read{% endif %}</td><td>{% if qwen_on %}One AI's blind spots go unnoticed{% else %}No code and no readings{% endif %}</td></tr>
+<tr><td><strong>Daytona</strong></td><td>Runs each version in its own new sandbox, with the internet blocked, on the same 200 orders, then deletes it</td><td>Unknown code would run on our server</td></tr>
+</table></div>
+<ol>
+<li>Each AI reading has to quote words that really appear in your rule. If it doesn't, we throw it out.</li>
+<li>The questions are chosen by calculation: a small set of orders that separates the versions.</li>
+<li>If the versions never disagree, we say no difference was found. That doesn't prove the rule is clear.</li>
+</ol>
+</section>
+
+<section>
+<h2>How it meets the judging criteria</h2>
+<div class="scroll"><table>
+<tr><th>Criterion</th><th>Where to see it</th></tr>
+<tr><td><strong>Completeness</strong></td><td>Type a rule, answer the questions, compare, get corrected code and add teammates. <a href="#try">Try it</a> without an account.</td></tr>
+<tr><td><strong>Innovation</strong></td><td>Your code answers the same questions as your team, so you see people and software side by side.</td></tr>
+<tr><td><strong>Real-life problem</strong></td><td>One unclear sentence overcharges real customers. In the example, quick checks at $10, $30, $60 and $100 all pass, while member orders from $51 to $55 are wrong.</td></tr>
+<tr><td><strong>Sponsor products</strong></td><td>Live checks use {% if qwen_on %}Qwen Cloud, {% endif %}Nosana and Daytona. The sandbox IDs and times appear under your results.</td></tr>
+</table></div>
+<h3>What it can't do yet</h3>
+<p>It handles pricing rules based on an order total and membership. It doesn't store anything, so teammates reply with a short code. The AIs can miss a reading, and the test orders are whole dollar amounts.</p>
+</section>
+</main>
+
+<script id="exampleData" type="application/json">{{ data|safe }}</script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const EX=JSON.parse($("exampleData").textContent);
+let rep=null,people=[],busy=false;
+const money=v=>v==="error"?"Crashes":"$"+Number(v).toFixed(2);
+const same=(a,b)=>String(a)===String(b);
+function el(tag,props,...kids){const n=document.createElement(tag);Object.assign(n,props||{});kids.forEach(k=>n.append(k));return n}
+const who=q=>(q.member?"A member":"Someone who isn't a member")+" orders $"+q.total;
+function show(id,on){$(id).hidden=!on}
+function focusOn(id){$(id).focus({preventScroll:true});$(id).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"})}
+function error(msg,detail){$("error").textContent=msg?msg+(detail&&detail.length?" ("+detail.join("; ")+")":""):"";show("error",!!msg)}
+
+function begin(report){
+  rep=report;people=[];show("reveal",false);error("");
+  if(!rep.questions.length){show("ask",false);error("All "+rep.versions.length+" versions gave the same price on every test order, so no difference was found. That doesn't prove the rule is clear.");return}
+  askPerson("You");
+}
+function askPerson(name,done){
+  show("reveal",false);show("ask",true);
+  $("askTitle").textContent=name==="You"?"What should the customer pay?":name+", what should the customer pay?";
+  $("askIntro").textContent="“"+rep.rule+"” "+(name==="You"?"You'll see how your code answered afterwards.":"");
+  const f=$("questions");f.replaceChildren();
+  rep.questions.forEach((q,i)=>{
+    const box=el("div",{className:"q"}),t=el("p",{id:"qt"+i,textContent:(i+1)+". "+who(q)+"."}),o=el("div",{className:"opts"});
+    box.setAttribute("role","radiogroup");box.setAttribute("aria-labelledby","qt"+i);
+    q.options.forEach(v=>o.append(el("label",{},el("input",{type:"radio",name:"q"+i,value:String(v),required:true}),money(v))));
+    o.append(el("label",{},el("input",{type:"radio",name:"q"+i,value:"none",required:true}),"None of these"));
+    box.append(t,o);f.append(box)});
+  f.append(el("div",{className:"row"},el("button",{type:"submit",textContent:done?"Finish":"Show the comparison"})));
+  f.onsubmit=e=>{e.preventDefault();
+    const a=rep.questions.map((q,i)=>{const v=f.elements["q"+i].value;return v==="none"?"none":Number(v)});
+    if(done)return done(a);
+    people.push({name:name,answers:a});reveal()};
+  focusOn("askTitle");
+}
+const shown=v=>v==="none"?"Something else":money(v);
+function reveal(){
+  show("ask",false);show("reveal",true);
+  const me=people[0],code=rep.versions.find(v=>v.id==="code"),t=$("compare");t.replaceChildren();
+  t.append(el("tr",{},el("th",{textContent:"Order"}),...people.map(p=>el("th",{textContent:p.name})),el("th",{textContent:"Your code"})));
+  let codeOff=0;const mateOff=new Set();
+  rep.questions.forEach((q,i)=>{const tr=el("tr",{},el("td",{textContent:"$"+q.total+(q.member?", member":", not a member")}));
+    people.forEach((p,k)=>{const off=k>0&&!same(p.answers[i],me.answers[i]);if(off)mateOff.add(p.name);tr.append(el("td",{className:"num"+(off?" bad":""),textContent:shown(p.answers[i])}))});
+    const c=code.results[q.index],off=!same(c,me.answers[i]);if(off)codeOff++;
+    tr.append(el("td",{className:"num "+(off?"bad":"ok"),textContent:money(c)}));t.append(tr)});
+  const n=rep.questions.length;
+  $("revealTitle").textContent=codeOff?"Your code disagrees with you on "+codeOff+" of "+n+(n===1?" question":" questions"):"Your code agrees with you";
+  const msg=mateOff.size?[...mateOff].join(" and ")+" read"+(mateOff.size===1?"s":"")+" the rule differently from you. ":people.length>1?"Everyone on your team gave the same answers. ":"";
+  $("revealText").textContent=msg+"You own the rule, so your answers decide what's right.";
+  fix(me,code);focusOn("revealTitle");
+}
+function fix(me,code){
+  const box=$("fix");box.replaceChildren();
+  const fit=rep.versions.filter(v=>rep.questions.every((q,i)=>same(v.results[q.index],me.answers[i])));
+  const best=fit.find(v=>v.id==="code")||fit[0],lines=[];
+  rep.questions.forEach((q,i)=>{if(me.answers[i]!=="none")lines.push("- "+who(q)+": they pay "+money(me.answers[i])+".")});
+  let text=rep.rule+"\n";
+  if(best&&best.id!=="code")text+="\nTo be clear: "+best.meaning+"\n";
+  if(lines.length)text+="\nCheck these examples:\n"+lines.join("\n");
+  if(best&&best.id==="code")box.append(el("div",{className:"msg good",textContent:"Your code matches every answer you gave. Keep the examples below as tests so it stays that way."}));
+  else if(best){
+    const wrong=rep.orders.filter((o,i)=>!same(best.results[i],code.results[i]));
+    const ex=wrong.slice(0,6).map(o=>"$"+o[0]+(o[1]?" member":"")).join(", ");
+    box.append(el("p",{},el("strong",{textContent:"Your code charges the wrong amount on "+wrong.length+" of "+rep.orders.length+" test orders"}),": "+ex+(wrong.length>6?" and more.":".")),
+      el("div",{className:"msg good",textContent:best.label+" matches all your answers: "+best.meaning}),
+      el("h3",{textContent:"Corrected code"}),el("pre",{textContent:best.code}));
+  }else box.append(el("div",{className:"msg err",textContent:"None of the versions match all your answers, so there's no ready-made fix. Give the examples below to your AI and ask it to rewrite the code."}));
+  const b=el("button",{className:"alt",type:"button",textContent:"Copy the clearer rule"});
+  b.onclick=()=>copy(text,b);
+  box.append(el("h3",{textContent:"A clearer rule to give your AI"}),el("pre",{textContent:text}),b);
+  const d=el("details",{},el("summary",{textContent:"See how each version read the rule"})),tb=el("table");
+  tb.append(el("tr",{},...["Version","How it read the rule","Written by","Sandbox"].map(h=>el("th",{textContent:h}))));
+  rep.versions.forEach(v=>tb.append(el("tr",{},el("td",{textContent:v.label}),el("td",{textContent:v.meaning+(v.quote?" Based on “"+v.quote+"”.":"")}),el("td",{textContent:v.by}),el("td",{textContent:v.sandbox?v.sandbox+", "+(v.ms/1000).toFixed(1)+" s":"Not used in the example"}))));
+  d.append(el("div",{className:"scroll"},tb));box.append(d);
+  if(rep.problems&&rep.problems.length)box.append(el("p",{className:"note",textContent:"Not everything ran: "+rep.problems.join("; ")}));
+}
+async function copy(text,btn){const old=btn.textContent;try{await navigator.clipboard.writeText(text);btn.textContent="Copied"}catch(e){prompt("Copy this:",text)}setTimeout(()=>{btn.textContent=old},1800)}
+
+/* Teammate links carry the questions inside the link, so nothing is stored. */
+const enc=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const dec=s=>JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.trim().replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0))));
+function mateName(){const v=$("mate").value.trim();if(!v){$("linkMsg").textContent="Add their name first.";$("mate").focus()}return v}
+$("here").onclick=()=>{const n=mateName();if(n){$("mate").value="";$("linkMsg").textContent="";askPerson(n)}};
+$("link").onclick=()=>{const n=mateName();if(!n)return;
+  copy(location.origin+location.pathname+"#ask="+enc({n:n,r:rep.rule,q:rep.questions.map(q=>[q.total,q.member?1:0,q.options])}),$("link"));
+  $("linkMsg").textContent="Send the link to "+n+". When they finish, they'll get a reply code to send back to you."};
+$("addReply").onclick=()=>{try{const d=dec($("reply").value);
+    if(!Array.isArray(d.a)||d.a.length!==rep.questions.length||d.r!==rep.rule||!d.a.every(x=>x==="none"||typeof x==="number"))throw 0;
+    people.push({name:String(d.n).slice(0,24),answers:d.a});$("reply").value="";$("linkMsg").textContent="";reveal();
+  }catch(e){$("linkMsg").textContent="That code doesn't match this rule. Check that the whole code was pasted."}};
+function teammateMode(){
+  if(!location.hash.startsWith("#ask="))return;
+  try{const d=dec(location.hash.slice(5));
+    if(!Array.isArray(d.q)||!d.q.length||d.q.length>4)throw 0;
+    rep={rule:String(d.r).slice(0,400),questions:d.q.map(q=>({total:Number(q[0]),member:!!q[1],options:q[2].slice(0,6).map(Number)})),versions:[],orders:[]};
+    const n=String(d.n).slice(0,24);show("setup",false);
+    askPerson(n,a=>{const code=enc({n:n,r:rep.rule,a:a}),b=el("button",{type:"button",textContent:"Copy your reply code"});b.onclick=()=>copy(code,b);
+      $("askTitle").textContent="Thanks, "+n;$("askIntro").textContent="Send this code back to the person who asked you.";
+      $("questions").replaceChildren(el("pre",{textContent:code}),b);b.focus()});
+  }catch(e){show("setup",true);error("This teammate link is incomplete. Ask for it again.")}
+}
+
+document.querySelectorAll("[data-rule]").forEach(b=>{b.onclick=()=>{$("rule").value=b.dataset.rule;$("code").value="";$("rule").focus()}});
+$("goExample").onclick=()=>begin(EX);
+$("goOwn").onclick=()=>{$("rule").focus();$("setup").scrollIntoView({block:"center"})};
+$("run").onclick=async()=>{
+  if(busy)return;busy=true;$("run").disabled=true;error("");show("ask",false);show("reveal",false);
+  const steps=["Reading your rule in different ways…","Still reading…","Running each version in its own sandbox…","Almost there…"];let k=0;
+  $("status").textContent=steps[0];const timer=setInterval(()=>{k=Math.min(k+1,steps.length-1);$("status").textContent=steps[k]},14000);
+  try{
+    const r=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rule:$("rule").value,code:$("code").value})});
+    let d;try{d=await r.json()}catch(e){throw new Error("The server took too long. Try again, or use the example.")}
+    if(!r.ok||d.error)error(d.error||"That rule couldn't be checked. Shorten it and try again.",d.detail);else begin(d);
+  }catch(e){error(e instanceof TypeError?"You seem to be offline. Check your connection and try again.":e.message)}
+  clearInterval(timer);$("status").textContent="";busy=false;$("run").disabled=false;
+};
+teammateMode();
+})();
+</script>
+</body>
+</html>
