@@ -10,7 +10,7 @@ Use this when someone in the room shares a pricing rule, or asks whether code ch
 
 2. The reply lists a few questions. `amount` is an order total, a time or a number of things, as `amount_is` says. `in_group` says whether the customer belongs to `customer_group`.
 
-3. Ask each person in the room what the customer should pay for each question. Ask privately if you can, so they don't copy each other. Don't show the code's answer yet.
+3. Post the text in `post_this_first`. It asks everyone what the customer should pay. Ask privately if you can, so people don't copy each other. Don't show the code's answer yet.
 
 4. Post a short table: one row for each question, one column for each person and one for the code.
 

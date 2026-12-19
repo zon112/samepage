@@ -153,7 +153,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <div class="sheet"><div class="scroll"><table>
 <tr><th>Tool</th><th>What it does here</th><th>Without it</th></tr>
 <tr><td><strong>Daytona</strong></td><td>Runs each version in its own offline sandbox, then deletes it</td><td>Code we've never seen would run on our server</td></tr>
-<tr><td><strong>Nosana</strong></td><td>{% if qwen_on %}Hosts a second AI that reads the rule without seeing Qwen's answer{% else %}Hosts the open models, including {{ nosana.replace(' on Nosana','') }}, that write the code and find the other readings{% endif %}</td><td>There would be nothing to compare</td></tr>
+<tr><td><strong>Nosana</strong></td><td>{% if qwen_on %}Hosts a second AI that reads the rule without seeing Qwen's answer{% else %}Hosts {{ nosana.replace(' on Nosana','') }}, the AI that writes the code, finds the other readings and reviews the prices{% endif %}</td><td>There would be nothing to compare</td></tr>
 {% if qwen_on %}<tr><td><strong>Qwen Cloud</strong></td><td>Writes the code from your rule and finds the first readings</td><td>There would be no code to check</td></tr>{% endif %}
 </table></div></div>
 <h3 style="margin:34px 0 8px">Bring it into your Alook room</h3>

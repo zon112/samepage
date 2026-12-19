@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 8
+BUILD = 9
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -122,7 +122,15 @@ async def agent(req: RunRequest):
     if isinstance(full, JSONResponse):
         return full
     code = full["versions"][0]
-    return {"rule": full["rule"], "orders_tested": len(full["orders"]), "orders_priced_differently": full["differ"],
+    def describe(q):
+        n, unit, group = q["total"], full["unit"], full["group"]
+        person = "A customer" if not group else f"A {group}" if q["member"] else f"A customer who isn't a {group}"
+        what = f"orders ${n} of items" if unit == "dollar" else f"stays {n:g} {unit}{'' if n == 1 else 's'}" if unit in ("hour", "day", "night") else f"buys {n} {unit}{'' if n == 1 else 's'}"
+        return f"{person} {what}. What should they pay? " + " or ".join(f"${o:,.2f}" for o in q["options"]) + ", or something else?"
+    asks = [f"{i}. {describe(q)}" for i, q in enumerate(full["questions"], 1)]
+    post = "\n".join([f'I tested "{full["rule"]}" with {full["tried"]} versions on {len(full["orders"])} orders using SamePage.',
+                      *(["The rule can mean different things. Please reply with your answers:"] + asks if asks else ["Every version charged the same, so I found no difference. That doesn't prove the rule is clear."])])
+    return {"post_this_first": post, "rule": full["rule"], "orders_tested": len(full["orders"]), "orders_priced_differently": full["differ"],
             "amount_is": full["unit"], "customer_group": full["group"], "code_checked": code["code"],
             "questions": [{"amount": q["total"], "in_group": q["member"], "possible_prices": q["options"],
                            "code_charges": code["results"][q["index"]]} for q in full["questions"]],

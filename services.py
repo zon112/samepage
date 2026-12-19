@@ -45,9 +45,9 @@ Each reading below says how someone understood the rule, then shows the real pri
 
 Find readings to throw out. Only use these reasons:
 1. The prices don't match what the sentence says.
-2. The reading contradicts the plain words of the rule.
+2. The reading contradicts the plain words of the rule. For example, "over $50" never includes exactly $50.
 3. No sensible shop owner would mean it.
-If you are unsure, keep the reading.
+Keep readings that only differ in which step happens first, or in whether a discount also covers a fee, unless the rule settles it. If you are unsure, keep the reading.
 
 Return only JSON. Use [] if every reading is fine:
 [{{"id": "A", "reason": "under 12 words"}}]"""
