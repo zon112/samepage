@@ -11,18 +11,26 @@ Live site: **https://samepage-pi.vercel.app** (no account needed). Built by one 
 | **Completeness** | Works from start to finish: rule in, then questions, fixed code, a tested clearer rule and a test file out | The live site. Pick a rule and answer, or type your own |
 | **Innovation** | Nobody has to spot the unclear words. SamePage runs every reading of the rule, then asks people only about the orders where prices differ. It also proves the reworded rule works | [`pick_questions`](core.py#L168), [`clearer`](app.py#L127) |
 | **Real-life problem** | AI writes code from one-line rules and fills the gaps itself. In our shop example, its code charged a member $50.90 when the order could also be read as $45.90 | [`demos.json`](demos.json): five everyday rules. After the rewrite, new AI code got every price right 15 times out of 15 (`clearer` in each entry) |
-| **Sponsor products** | Daytona, Nosana and Alook are all in use | The next table |
+| **Sponsor products** | Daytona, Nosana and Alook are in use. Qwen Cloud is built and waiting for a key | The next table |
 
 ### Sponsor products
 
 | Sponsor | What it does here | Code | Status |
 |---|---|---|---|
-| **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L276), [`run_original`](services.py#L253), [`run_all`](services.py#L306) | Live |
-| **Nosana** | Hosts Qwen3.8-27B, which writes the code, finds other readings, reviews them against real prices and rewrites the rule | [`nosana`](services.py#L126), [`find_readings`](services.py#L192), [`review`](services.py#L206), [`rewrite`](services.py#L182) | Live |
-| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees | [`agent.md`](agent.md), [`/api/agent`](app.py#L165) | Used in a real room. The conversation is on the live site |
-| **Qwen Cloud** | Can write the code and find readings instead of Nosana | [`qwen`](services.py#L121) | Written, but off: we couldn't get a key during the event. Our Qwen model runs on Nosana |
+| **Daytona** | Runs each version of the code in its own new sandbox with the internet blocked, then deletes it. One check uses up to seven at once. If the account is at its limit, it waits for a free one | [`run_in_sandbox`](services.py#L290), [`run_original`](services.py#L267), [`run_all`](services.py#L320) | Live |
+| **Nosana** | Hosts Qwen3.8-27B, which writes the code, finds other readings, reviews them against real prices and rewrites the rule | [`nosana`](services.py#L140), [`find_readings`](services.py#L206), [`review`](services.py#L220), [`rewrite`](services.py#L196) | Live |
+| **Alook** | An agent in a team room reads our guide, runs a check, asks everyone what the customer should pay, then posts where the code disagrees | [`agent.md`](agent.md), [`/api/agent`](app.py#L171) | Used in a real room. The conversation is on the live site |
+| **Qwen Cloud** | Writes the code and finds the first three readings, while Nosana gives a second opinion | [`qwen_cloud.py`](qwen_cloud.py), [`qwen_demo`](services.py#L126) | **Built, not connected.** We couldn't get a key during the event, so Nosana does both jobs for now. `/api/qwen-demo` runs the same code with a labelled stand-in |
 
 `https://samepage-pi.vercel.app/api/health` shows which services have a key. `demos.json` holds the Daytona sandbox ID for every saved version.
+
+### How it works with Qwen Cloud
+Setting `QWEN_API_KEY` switches every check to this, with no other edits:
+1. `write_code` asks Qwen Cloud for the code instead of Nosana.
+2. `find_readings` asks Qwen Cloud for three readings, and the AI on Nosana for three more without seeing Qwen's.
+3. Daytona runs all seven versions, as it does today.
+
+This has never run against the real service. Until we have a key, https://samepage-pi.vercel.app/api/qwen-demo and `test_qwen.py` run it with a stand-in that sends saved answers in Qwen Cloud's format.
 
 ## Example
 "Orders over $50 ship free, otherwise shipping is $5. Members get 10% off."
@@ -43,12 +51,13 @@ SamePage has no database. Teammate links and rule cards carry their data inside 
 | File | Job |
 |---|---|
 | [`app.py`](app.py) | Web server: `/api/run` (check a rule), `/api/clearer` (rewrite and prove it), `/api/agent` (for Alook) |
-| [`services.py`](services.py) | All calls to Daytona, Nosana and Qwen Cloud, and the prompts |
+| [`services.py`](services.py) | All calls to Daytona and Nosana, and the prompts |
+| [`qwen_cloud.py`](qwen_cloud.py) | Qwen Cloud: the real request code, plus a stand-in for use without a key |
 | [`core.py`](core.py) | Test orders, checks and question picking. No network |
 | [`agent.md`](agent.md) | The guide an Alook agent follows |
 | [`templates/index.html`](templates/index.html) | The page |
 | [`demos.json`](demos.json) | Five saved live runs |
-| [`test_core.py`](test_core.py) | Tests that need no key |
+| [`test_core.py`](test_core.py), [`test_qwen.py`](test_qwen.py) | Tests that need no key |
 
 ## Run it
 Set `DAYTONA_API_KEY` and `NOSANA_API_KEY` (`QWEN_API_KEY` is optional), then:

@@ -1,10 +1,8 @@
 """The three sponsor services. Keys come from environment variables and are never logged."""
 import asyncio, json, os, random, re, secrets, time
 import httpx
-import core
+import core, qwen_cloud
 
-QWEN_URL = os.getenv("QWEN_BASE_URL", "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1")
-QWEN_MODEL = os.getenv("QWEN_MODEL", "qwen3.8-flash")
 NOSANA_URL = os.getenv("NOSANA_BASE_URL", "https://inference.nosana.com/v1")
 NOSANA_MODEL = os.getenv("NOSANA_MODEL", "qwen/qwen3.8-27b")
 
@@ -92,7 +90,7 @@ async def chat(name, url, key, model, prompt):
     if not key:
         raise ServiceError(f"{name} key is not set")
     base = {"model": model, "messages": [{"role": "user", "content": prompt}], "temperature": 0.6, "max_tokens": 3000}
-    quick = {"enable_thinking": False} if name == "Qwen Cloud" else {"chat_template_kwargs": {"enable_thinking": False}}
+    quick = {"chat_template_kwargs": {"enable_thinking": False}}
     async with httpx.AsyncClient(timeout=90) as client:
         body, tries = {**base, **quick}, 0
         while True:
@@ -117,9 +115,25 @@ async def chat(name, url, key, model, prompt):
                 raise ServiceError(f"{name} sent an answer we couldn't read")
 
 
-# ---- Qwen Cloud: used only if QWEN_API_KEY is set ----
-def qwen(prompt):
-    return chat("Qwen Cloud", QWEN_URL, os.getenv("QWEN_API_KEY", "").strip(), QWEN_MODEL, prompt)
+# ---- Qwen Cloud: takes over writing code and finding readings when QWEN_API_KEY is set. See qwen_cloud.py ----
+async def qwen(prompt, stand_in=None):
+    try:
+        return await qwen_cloud.ask(prompt, stand_in)
+    except qwen_cloud.QwenError as e:
+        raise ServiceError(str(e))
+
+
+async def qwen_demo():
+    """Run the Qwen Cloud steps with a stand-in answering in its place, so the path can be seen without a key."""
+    rule = qwen_cloud.SHOP["rule"]
+    ask = lambda prompt: qwen(prompt, qwen_cloud.stand_in)
+    prompt = fill(WRITE, rule)
+    code = core.parse_function(await ask(prompt))
+    readings = await find_readings(ask, rule, 0)
+    return {"simulated": True, "connected": qwen_cloud.connected(),
+            "note": "We couldn't get a Qwen Cloud key during the event. This runs our real Qwen Cloud code, but a stand-in sends saved answers in its place.",
+            "rule": rule, "request": {"method": "POST", "url": qwen_cloud.URL + "/chat/completions", "body": qwen_cloud.build_request(prompt)},
+            "step_1_code": code, "code_problem": core.check_code(code), "step_2_readings": readings}
 
 
 # ---- Nosana: hosts the model that writes code, finds readings and reviews them ----
@@ -167,7 +181,7 @@ async def second_readings(rule):
 
 
 def qwen_on():
-    return bool(os.getenv("QWEN_API_KEY", "").strip())
+    return qwen_cloud.connected()
 
 
 async def write_code(rule, about=None):

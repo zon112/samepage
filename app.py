@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 16
+BUILD = 17
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -159,6 +159,12 @@ async def clearer(req: ClearerRequest):
     if not best:
         return JSONResponse({"error": "The clearer rule couldn't be tested. Try again."}, status_code=502)
     return {**best, "seconds": round(time.perf_counter() - began, 1)}
+
+
+@app.get("/api/qwen-demo")
+async def qwen_demo():
+    """Shows the Qwen Cloud path running with a stand-in, because we have no key. Every reply says it is simulated."""
+    return await services.qwen_demo()
 
 
 @app.post("/api/agent")

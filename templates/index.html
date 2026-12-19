@@ -163,9 +163,14 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><th>Tool</th><th>What it does here</th><th>Without it</th></tr>
 <tr><td><strong>Daytona</strong></td><td>Runs each version in its own offline sandbox, then deletes it</td><td>Code we've never seen would run on our server</td></tr>
 <tr><td><strong>Nosana</strong></td><td>{% if qwen_on %}Hosts a second AI that reads the rule without seeing Qwen's answer{% else %}Hosts {{ nosana.replace(' on Nosana','') }}, the AI that writes the code, finds the other readings and reviews the prices{% endif %}</td><td>There would be nothing to compare</td></tr>
-{% if qwen_on %}<tr><td><strong>Qwen Cloud</strong></td><td>Writes the code from your rule and finds the first readings</td><td>There would be no code to check</td></tr>{% endif %}
+{% if qwen_on %}<tr><td><strong>Qwen Cloud</strong></td><td>Writes the code from your rule and finds the first readings</td><td>There would be no code to check</td></tr>{% else %}<tr><td><strong>Qwen Cloud</strong><br><span class="note">Built, not connected</span></td><td>Would write the code and find the first three readings, while Nosana gives a second opinion. We couldn't get a key during the event, so Nosana does both jobs for now</td><td>One AI has to check its own reading of the rule</td></tr>{% endif %}
 <tr><td><strong>Alook</strong></td><td>Puts an AI agent in a chat room with your team. The agent runs SamePage and asks everyone in the room</td><td>Teammates would have to open a link to answer</td></tr>
 </table></div></div>
+{% if not qwen_on %}<h3 style="margin:38px 0 8px">How it works with Qwen Cloud</h3>
+<p>The code for this is finished, but we couldn't get a Qwen Cloud key during the event. With a key, every check is set up to run like this:</p>
+<ol><li>Qwen Cloud writes the code from the rule and finds three readings of it.</li><li>The AI on Nosana finds three more without seeing Qwen's. A second AI can catch a reading the first one missed.</li><li>Daytona runs all seven versions, as it does today.</li></ol>
+<p>You can run the Qwen Cloud steps now. They use our real code, but a stand-in sends saved answers in place of Qwen Cloud.</p>
+<button type="button" class="alt" id="qwenRun">Run the Qwen Cloud steps (simulated)</button><div id="qwenOut" role="status"></div>{% endif %}
 <h3 style="margin:38px 0 8px">Use it without leaving the team chat</h3>
 <p>We shared the online shop rule in an Alook room. Our agent there, Gwyn, read SamePage's <a href="/agent.md">guide for agents</a>, ran the check and posted this:</p>
 <figure class="chat"><figcaption><strong>Gwyn</strong> <span class="note">3:30 PM, 19 December 2026</span></figcaption>
@@ -335,6 +340,11 @@ async function check(){
   if(d)start(d);else{pressed($("own"));ownForm(problem)}
 }
 $("alookCopy").onclick=()=>copy($("alookMsg").textContent,$("alookCopy"));
+if($("qwenRun"))$("qwenRun").onclick=async()=>{const b=$("qwenRun"),o=$("qwenOut");b.disabled=true;
+  try{const d=await fetch("/api/qwen-demo").then(r=>{if(!r.ok)throw 0;return r.json()});
+    o.replaceChildren(el("p",{style:"margin-top:16px"},el("strong",{textContent:"Simulated. "}),"A stand-in answered, not Qwen Cloud."),el("p",{textContent:"1. The request we send to Qwen Cloud:"}),el("pre",{textContent:"POST "+d.request.url+"\n"+JSON.stringify(d.request.body,null,2).replace(/\\n/g,"\n      ")}),
+      el("p",{textContent:"2. The code that came back, after our checks:"}),el("pre",{textContent:d.step_1_code}),el("p",{textContent:"3. The readings that came back, after our checks:"}),el("ul",{},...d.step_2_readings.map(x=>el("li",{textContent:x.meaning+" (from “"+x.quote+"”)"}))))}
+  catch(e){o.replaceChildren(el("p",{className:"err",textContent:"That didn't load. Try again."}))}b.disabled=false};
 document.querySelectorAll("[data-live]").forEach(b=>{b.onclick=()=>{pressed(b);draft={rule:b.dataset.live,code:""};check()}});
 document.querySelectorAll("[data-demo]").forEach(b=>{b.onclick=()=>{pressed(b);start(DEMOS[+b.dataset.demo])}});
 const own=()=>{pressed($("own"));ownForm()};$("own").onclick=own;$("navOwn").onclick=e=>{e.preventDefault();own();panel.scrollIntoView()};
