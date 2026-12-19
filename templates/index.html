@@ -134,6 +134,13 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><th>Rule</th><th>What the AI's code assumed</th><th>Orders priced differently</th><th>Biggest gap on one order</th></tr>
 {% for d in demos %}<tr><td><strong>{{ d.title }}</strong><br>{{ d.rule }}</td><td>{{ d.assumed }}</td><td class="num">{{ d.differ }} of {{ d.orders|length }}</td><td class="num">{{ d.gap|money }}</td></tr>
 {% endfor %}</table></div></div>
+<h3 style="margin:34px 0 8px">Then we fixed the rules and tested them again</h3>
+<p>For each rule, we picked another sensible reading as what the owner wanted. SamePage rewrote the rule as exact steps with one or two example prices. Then the AI wrote new code from those words 3 times, without seeing the old code. <strong>All 15 new versions got every price right.</strong> When we only added one explaining sentence and the same examples to each rule, 9 of 15 did.</p>
+<div class="sheet"><div class="scroll"><table>
+<tr><th>Rule</th><th>An order the old code got wrong</th><th>Wrong with the old rule</th><th>Wrong with the clearer rule</th></tr>
+{% for d in demos %}<tr><td><strong>{{ d.title }}</strong></td>{% set e = d.clearer.example %}<td>{{ d.group|capitalize if e.member else "Not a " ~ d.group }}, ${{ e.total }}: the owner wanted {{ e.wanted|money }}, the code charged {{ e.old_code|money }}</td><td class="num bad">{{ d.clearer.old_wrong }} of {{ d.orders|length }}</td><td class="num ok">{% for t in d.clearer.tries %}{{ t.wrong }}{{ ", " if not loop.last }}{% endfor %} of {{ d.orders|length }}</td></tr>
+{% endfor %}</table></div></div>
+<details style="border:0"><summary>See the rewritten rules and sandbox IDs</summary>{% for d in demos %}<h3 style="margin-top:20px">{{ d.title }}</h3><p style="white-space:pre-line">{{ d.clearer.steps }}</p><p class="note">Run {{ d.clearer.ranAt }} in {{ d.clearer.seconds }} seconds. Sandboxes: {{ d.clearer.tries|map(attribute='sandbox')|join(', ') }}</p>{% endfor %}</details>
 <details style="border:0"><summary>See the readings and sandbox IDs</summary>{% if live %}<p class="note">We left out repeats, plus three readings that contradicted the rule's own words, such as counting exactly $100 as “over $100”.</p>{% endif %}
 {% for d in demos %}<h3 style="margin-top:20px">{{ d.title }}</h3><div class="scroll"><table><tr><th>Version</th><th>How it read the rule</th><th>Written by</th><th>Sandbox</th></tr>
 {% for v in d.versions %}<tr><td>{{ "AI's code" if v.id == "code" else v.label }}</td><td>{{ v.meaning }}{% if v.quote %} <span class="note">(from “{{ v.quote }}”)</span>{% endif %}</td><td>{{ v.by }}</td><td class="note">{% if v.sandbox %}{{ v.sandbox }}, {{ "%.1f"|format(v.ms / 1000) }} s{% else %}Not used{% endif %}</td></tr>{% endfor %}</table></div>{% endfor %}
@@ -178,7 +185,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <p>It checks rules about an order total, hours or a number of items, plus one type of customer, such as members or students. Order totals are tested in whole dollars and time in quarter hours. The AIs can miss a reading, so “no difference found” doesn't prove a rule is clear.</p>
 </section>
 </main>
-<footer><div class="wrap">Built at Daytona HackSprint Singapore, 19 December 2026. Nothing you type is stored by SamePage.</div></footer>
+<footer><div class="wrap">Built at Daytona HackSprint Singapore, 19 December 2026. <a href="https://github.com/zon112/samepage" style="color:inherit">Source code on GitHub</a>. Nothing you type is stored by SamePage.</div></footer>
 
 <script id="data" type="application/json">{{ data|safe }}</script>
 <script>

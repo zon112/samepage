@@ -30,3 +30,8 @@ def test_every_saved_version_ran_in_its_own_sandbox():
 def test_code_without_a_price_function_is_refused():
     assert core.check_code("x = 1") is not None
     assert core.check_code("def price(amount, member):\n    return amount") is None
+
+
+def test_a_reading_cannot_include_the_limit_when_the_rule_says_over():
+    assert core.breaks_limit("The discount starts at $50 or more", "Orders over $50 ship free")
+    assert not core.breaks_limit("The discount starts at $50 or more", "Orders of $50 or more ship free")

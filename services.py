@@ -47,7 +47,7 @@ Here, amount is {amount} and member is {member}.
 
 Rewrite the rule so nobody can misread it. Write two to five short numbered steps in plain words, in the order that gives these prices.
 - Say which amount each limit and each discount uses: the original amount, or the amount after an earlier step.
-- Say whether a discount covers any fee.
+- If the rule has a fee, say whether a discount covers it. Otherwise don't mention fees.
 - Say what happens at exactly each limit.
 - No code, no variable names and no examples. Under 90 words.
 {again}
