@@ -4,7 +4,8 @@ from collections import Counter
 
 MAX_QUESTIONS = 4
 GROUPS = {"student": r"students?", "senior": r"seniors?", "subscriber": r"subscribers?", "resident": r"residents?",
-          "child": r"child(?:ren)?|kids?", "VIP": r"vips?", "member": r"members?|membership"}
+          "child": r"child(?:ren)?|kids?", "VIP": r"vips?", "staff member": r"staff|employees?", "teacher": r"teachers?",
+          "new customer": r"(?:new|first[- ]time) (?:customers?|buyers?|shoppers?)", "member": r"members?|membership|loyalty"}
 NOUN = r"(ticket|item|coffee|drink|book|shirt|pizza|bottle|class)(?:e?s)?"
 
 
@@ -15,7 +16,7 @@ def find_group(rule):
 
 def find_unit(rule):
     """What the rule charges for: time, a counted thing such as "ticket", or "dollar" for an order total."""
-    time = re.search(r"\b(?:per|first|each|every|an|extra|additional) (hour|day|night)s?\b|\b(hour)ly\b|/ ?(hour|day|night)\b", rule, re.I)
+    time = re.search(r"\b(?:per|first|each|every|an|extra|additional) (hour|day|night)s?\b|\b(hour)ly\b|/ ?(hour|day|night)\b|\$\d+ for \d+ (hour|day|night)s\b", rule, re.I)
     if time:
         return next(t for t in time.groups() if t).lower()
     thing = re.search(rf"\b(?:buy (?:\d+|one|two|three)|per) {NOUN}\b|\b{NOUN} (?:are|is|cost|costs) \$[\d.]+", rule, re.I)

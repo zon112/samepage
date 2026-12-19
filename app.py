@@ -13,7 +13,7 @@ env = Environment(loader=FileSystemLoader(HERE / "templates"), autoescape=select
 env.filters["money"] = lambda v: "Crashes" if v == "error" else f"${v:,.2f}"
 DEMOS = json.loads((HERE / "demos.json").read_text(encoding="utf-8"))
 recent = deque()
-BUILD = 11
+BUILD = 12
 NOSANA = services.nice_name(services.NOSANA_MODEL) + " on Nosana"
 
 
@@ -113,6 +113,32 @@ async def run(req: RunRequest):
     return {**core.make_report(rule, orders, ran), "tried": tried, "rejected": rejected, "sandboxMs": sandbox_ms, "seconds": round(time.perf_counter() - began, 1),
             "problems": problems, "source": "live",
             "ranAt": time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())}
+
+
+class RecheckRequest(BaseModel):
+    rule: str
+    clearer: str
+
+
+@app.post("/api/recheck")
+async def recheck(req: RecheckRequest):
+    """Does the clearer rule work? The AI writes the code three more times from it, and each runs on the same orders."""
+    rule, clearer = " ".join(req.rule.split()), req.clearer.strip()
+    if not 15 <= len(rule) <= 400 or "$" not in rule or not clearer.startswith(rule) or len(clearer) > 1500:
+        return JSONResponse({"error": "That rule couldn't be tested."}, status_code=400)
+    if too_busy():
+        return JSONResponse({"error": "A lot of people are testing rules right now. Try again in a few minutes."}, status_code=429)
+    began, orders = time.perf_counter(), core.build_orders(rule)
+    codes = await asyncio.gather(*(services.write_code(clearer, about=rule) for _ in range(3)), return_exceptions=True)
+    tries = [{"id": f"try{n}", "label": f"Try {n}", "code": c} for n, c in enumerate(codes, 1) if isinstance(c, str)]
+    try:
+        ran, _ = await services.run_all(tries, orders) if tries else ([], [])
+    except Exception:
+        ran = []
+    if not ran:
+        return JSONResponse({"error": "The new code couldn't be run. Try again."}, status_code=502)
+    return {"orders": len(orders), "seconds": round(time.perf_counter() - began, 1),
+            "tries": [{k: v[k] for k in ("code", "results", "sandbox", "ms")} for v in ran]}
 
 
 @app.post("/api/agent")

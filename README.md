@@ -27,14 +27,15 @@ A member orders $51 of items. Do they pay $45.90 or $50.90? It depends on whethe
 3. Daytona runs every version on the same orders (up to 200).
 4. The AI checks the real prices and throws out readings that don't fit the rule.
 5. SamePage picks the few orders that tell the remaining versions apart and asks each person what the customer should pay.
-6. You get corrected code, a clearer rule, a rule card you can share as a link, and a pytest file that keeps it fixed.
+6. You get corrected code and a clearer rule. To test the new wording, the AI writes the code three more times from it, and Daytona runs each one on the same orders (`/api/recheck`).
+7. You keep a rule card you can share as a link, and a pytest file that keeps the price fixed.
 
 SamePage has no database. Teammate links and rule cards carry their data inside the link.
 
 ## Files
 | File | Job |
 |---|---|
-| `app.py` | Web server, `/api/run` and `/api/agent` |
+| `app.py` | Web server, `/api/run`, `/api/recheck` and `/api/agent` |
 | `services.py` | Daytona, Nosana and Qwen Cloud |
 | `agent.md` | Guide that an Alook agent follows |
 | `core.py` | Test orders, checks and question picking |

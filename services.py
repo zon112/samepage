@@ -1,5 +1,5 @@
 """The three sponsor services. Keys come from environment variables and are never logged."""
-import asyncio, json, os, re, secrets, time
+import asyncio, json, os, random, re, secrets, time
 import httpx
 import core
 
@@ -61,9 +61,10 @@ FOCUS = ("whether part of an hour is charged in full, whether a limit is checked
          "whether the percentage discount also covers fees, and whether an offer or a free amount repeats or is worked out on the original price")
 
 
-def fill(prompt, rule, focus=""):
-    group = core.find_group(rule)
-    unit = core.find_unit(rule)
+def fill(prompt, rule, focus="", about=None):
+    """about: the original rule, when `rule` is a longer, clearer version of it."""
+    group = core.find_group(about or rule)
+    unit = core.find_unit(about or rule)
     amount = {"dollar": "the order total in dollars before any discount",
               "hour": "the time in hours, which can be a fraction such as 1.25", "day": "how many days, a whole number",
               "night": "how many nights, a whole number"}.get(unit, f"how many {unit}s the customer buys, a whole number")
@@ -152,10 +153,10 @@ def qwen_on():
     return bool(os.getenv("QWEN_API_KEY", "").strip())
 
 
-async def write_code(rule):
+async def write_code(rule, about=None):
     ask, name = (qwen, "Qwen Cloud") if qwen_on() else (nosana, "Nosana")
     for _ in range(2):
-        code = core.parse_function(await ask(fill(WRITE, rule)))
+        code = core.parse_function(await ask(fill(WRITE, rule, about=about)))
         if core.check_code(code) is None:
             return code
     raise ServiceError(f"{name} did not return a usable function")
@@ -234,8 +235,25 @@ async def run_original(d, script):
 platform = {"use": None}
 
 
+def is_full(error):
+    """True if Daytona refused because the account already has as many sandboxes as it allows."""
+    return bool(re.search(r"limit exceeded|too many requests|rate limit|\b429\b", str(error), re.I))
+
+
 async def run_in_sandbox(d, source, orders):
-    """One new sandbox with the internet blocked: run one version on every order, then delete it."""
+    """One new sandbox with the internet blocked: run one version on every order, then delete it.
+    If other checks are using every sandbox we're allowed, wait for a free one."""
+    give_up = time.monotonic() + 75
+    while True:
+        try:
+            return await run_once(d, source, orders)
+        except Exception as e:
+            if not is_full(e) or time.monotonic() > give_up:
+                raise
+            await asyncio.sleep(random.uniform(1, 3))
+
+
+async def run_once(d, source, orders):
     from daytona import DaytonaAuthenticationError
     marker = "R" + secrets.token_hex(8) + ":"
     script = core.build_script(source, orders, marker)
@@ -246,8 +264,8 @@ async def run_in_sandbox(d, source, orders):
         try:
             box, text = await run_current(d, script)
         except DaytonaAuthenticationError:
-            box, text = await run_original(d, script)
             platform["use"] = "v0"
+            box, text = await run_original(d, script)
     return {"results": core.parse_output(text, marker, len(orders)), "sandbox": box,
             "ms": round((time.perf_counter() - began) * 1000)}
 
@@ -262,7 +280,8 @@ async def run_all(versions, orders):
     kept, problems = [], []
     for v, r in zip(versions, done):
         if isinstance(r, Exception):
-            problems.append(f"{v['label']}: {type(r).__name__}: {str(r)[:160]}")
+            why = "all our sandboxes were busy" if is_full(r) else f"{type(r).__name__}: {str(r)[:160]}"
+            problems.append(f"{v['label']} didn't run ({why})")
         elif v["id"] != "code" and "error" in r["results"]:
             problems.append(f"{v['label']} crashed on some orders and was dropped")
         else:

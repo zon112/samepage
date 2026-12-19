@@ -73,6 +73,7 @@ textarea,input{width:100%;font:inherit;color:inherit;background:#fff;border:2px 
 .spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--navy);animation:s 1s linear infinite;flex:none}@keyframes s{to{transform:rotate(1turn)}}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:26px;margin-top:24px}.steps p{margin-top:8px}
 .steps .n{font:800 46px/1 var(--head);color:#8ba3bd;display:block;margin-bottom:10px}
+.proof{margin-top:16px}
 .chat{margin:16px 0 22px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px 24px;max-width:760px}.chat p{margin:8px 0}.chat ol{margin:8px 0 0;padding-left:24px}.chat li{margin-bottom:6px}
 .sheet{border:1px solid var(--line);border-radius:12px;overflow:hidden}.sheet .scroll{margin:0}.sheet tr:last-child td{border-bottom:0}
 footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
@@ -122,7 +123,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <div><span class="n">1</span><h3>AIs read your rule in different ways</h3><p>{% if qwen_on %}Qwen Cloud writes the code. Then Qwen and a separate model on Nosana each look for other ways to read the same words.{% else %}{{ nosana }} writes the code, then looks for other ways to read the same words.{% endif %} Every reading must quote your rule, or we drop it.</p></div>
 <div><span class="n">2</span><h3>Every version runs for real</h3><p>Daytona gives each version its own sandbox with the internet blocked. They all price the same test orders, up to 200 of them. Then the AI checks those real prices and throws out readings that make no sense.</p></div>
 <div><span class="n">3</span><h3>You answer only what matters</h3><p>SamePage picks the few orders that tell the versions apart. You and your teammates each say what the customer should pay.</p></div>
-<div><span class="n">4</span><h3>The right price stays right</h3><p>You get code that matches your answers, a rule card to share and a test file that fails if anyone breaks the price later.</p></div>
+<div><span class="n">4</span><h3>The right price stays right</h3><p>You get code that matches your answers and a clearer rule. SamePage tests the new wording on the AI again, then gives you a test file that fails if anyone breaks the price later.</p></div>
 </div>
 </section>
 
@@ -145,7 +146,7 @@ footer{padding:56px 0 48px;color:var(--soft);font-size:16px}
 <tr><td><strong>The problem</strong></td><td>AI writes code from one-line rules and fills in the gaps itself. Quick checks pass, and then some customers are charged the wrong amount.</td></tr>
 <tr><td><strong>Who it's for</strong></td><td>Anyone turning a pricing rule into code: shop owners, small teams and developers working alone with an AI.</td></tr>
 <tr><td><strong>What's different</strong></td><td>An AI can tell you a rule is vague. It can't tell you that Sam reads it differently from you. SamePage asks each person separately, and the code has to answer the same questions.</td></tr>
-<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a rule card your team can open from a link, and a test file. Do it on this page or through an agent in your Alook room. No account needed here.</td></tr>
+<tr><td><strong>What works today</strong></td><td>Check pricing rules about an order total, time or a number of items. Compare people with code. Leave with fixed code, a clearer rule you can test on the spot, a rule card your team can open from a link, and a test file. Do it on this page or through an agent in your Alook room. No account needed here.</td></tr>
 </table></div></div>
 </section>
 
@@ -246,12 +247,26 @@ function result(){
   if(rep.questions.length>1)parts.push(el("details",{open:people.length>1},el("summary",{textContent:"See every answer"}),el("div",{className:"scroll"},t)));
   if(bad&&best){const c2=el("button",{type:"button",className:"alt",textContent:"Copy the code"});c2.onclick=()=>copy(best.code,c2);
     parts.push(el("details",{open:true},el("summary",{textContent:"Fix the code"}),el("p",{textContent:"This version gives your price every time"+(best.sandbox?", and it has already run on all "+rep.orders.length+" orders in Daytona.":".")}),el("pre",{textContent:best.code}),c2))}
-  parts.push(el("details",{open:bad&&!best},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),el("pre",{textContent:clear}),el("div",{className:"row"},cp,share)));
+  parts.push(el("details",{open:bad},el("summary",{textContent:"Fix the rule"}),el("p",{textContent:"Give this to your team or your AI in place of the old one."}),el("pre",{textContent:clear}),el("div",{className:"row"},cp,share),best&&clear!==rep.rule?proof(clear,best,bad&&!mine?wrong:0):null));
   if(count)parts.push(el("details",{},el("summary",{textContent:"Keep it fixed"}),el("p",{textContent:"This test file fails if anyone changes the prices by accident. It works with pytest."}),dl));
   parts.push(team(),story(),versions());
   if(rep.problems&&rep.problems.length)parts.push(el("p",{className:"note",textContent:"Not everything ran: "+rep.problems.join("; ")}));
   put(...parts);title.focus({preventScroll:true});toPanel();
 }
+function proof(clear,best,wrong){
+  const total=rep.orders.length,rule=rep.rule,b=el("button",{type:"button",textContent:"Test the clearer rule"}),out=el("div",{className:"proof"});out.setAttribute("role","status");
+  b.onclick=async()=>{b.disabled=true;const t0=Date.now(),time=el("span",{textContent:"Writing new code 3 times, then running it on the same orders. 0 seconds"}),tick=setInterval(()=>{time.textContent=time.textContent.replace(/\d+ seconds$/,Math.round((Date.now()-t0)/1000)+" seconds")},1000);
+    out.replaceChildren(el("div",{className:"row"},el("span",{className:"spin"}),time));
+    let d=null,problem="The test didn't finish. Try again.";
+    try{const r=await fetch("/api/recheck",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rule:rule,clearer:clear})});d=await r.json();if(d.error||!r.ok||d.orders!==total){problem=d.error||problem;d=null}}catch(e){d=null}
+    clearInterval(tick);b.disabled=false;b.textContent="Test it again";
+    if(!d){out.replaceChildren(el("p",{className:"err",textContent:problem}));return}
+    const miss=d.tries.map(v=>v.results.filter((x,i)=>!same(x,best.results[i])).length),ok=miss.filter(n=>!n).length,all=ok===miss.length,t=el("table");
+    t.append(el("tr",{},el("th",{textContent:"Code written from"}),el("th",{textContent:"Orders charged wrongly"})));
+    if(wrong)t.append(el("tr",{},el("td",{textContent:"The old rule"}),el("td",{className:"num bad",textContent:wrong+" of "+total})));
+    miss.forEach((n,i)=>t.append(el("tr",{},el("td",{textContent:"The clearer rule, try "+(i+1)}),el("td",{className:"num "+(n?"bad":"ok"),textContent:n+" of "+total}))));
+    out.replaceChildren(el("p",{},el("strong",{textContent:all?"The clearer rule works. ":"The clearer rule still leaves room for doubt. "}),all?"The AI got your price on every order, "+miss.length+(miss.length===1?" time":" times")+" out of "+miss.length+".":"The AI got every price right "+ok+(ok===1?" time":" times")+" out of "+miss.length+". Add another example to it, or use the fixed code above."),el("div",{className:"scroll"},t))};
+  return el("div",{style:"margin-top:18px"},el("p",{textContent:"Does the new wording work? Have the AI write the code 3 more times from it, and see if the prices come out right."}),b,out)}
 function story(){
   const n=rep.versions.length-1,out=(rep.rejected||[]),mine=rep.versions[0].by==="you",live=rep.source==="live",ms=rep.sandboxMs||Math.max(...rep.versions.map(v=>v.ms));
   const li=t=>el("li",{textContent:t});
@@ -289,7 +304,7 @@ function ownForm(problem){
   run++;const r=el("textarea",{id:"rule",rows:3,maxLength:400,value:draft.rule,placeholder:"Orders of $40 or more get a free drink…"}),c=el("textarea",{id:"code",className:"code",rows:6,maxLength:4000,value:draft.code,placeholder:"def price(amount, member):"});
   r.placeholder="Spend $80 and get $15 off. Members get 5% off.";c.setAttribute("aria-label","Your code");
   const b=el("button",{type:"submit",textContent:"Check this rule"});
-  const f=el("form",{},el("label",{htmlFor:"rule",textContent:"Type your pricing rule"}),r,el("p",{className:"note",style:"margin-top:8px",textContent:"It can be about an order total, hours or a number of items. You can mention members, students, seniors, subscribers or residents."}),
+  const f=el("form",{},el("label",{htmlFor:"rule",textContent:"Type your pricing rule"}),r,el("p",{className:"note",style:"margin-top:8px",textContent:"It can be about an order total, hours or a number of items. You can mention one type of customer, such as members, students, staff or new customers."}),
     el("details",{open:!!draft.code},el("summary",{textContent:"Add the code your AI wrote (optional)"}),el("p",{className:"note",textContent:"A Python function called price(amount, member) that returns what the customer pays. Leave it empty and an AI will write it."}),c),
     problem?el("div",{className:"err",textContent:problem}):null,el("div",{className:"row"},b));
   f.onsubmit=e=>{e.preventDefault();draft={rule:r.value,code:c.value};check()};
